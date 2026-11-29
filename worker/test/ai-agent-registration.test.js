@@ -30,6 +30,8 @@ const valid={name:'Test Student',phone:'012 345 6789',company:'Demo & Co',indust
 test('registration defaults to Chinese, offers English, and stays standalone',async()=>{
   const zh=await (await worker.fetch(new Request('https://course.test/register-ai-agent'),{})).text();
   assert.match(zh,/<html lang="zh-Hans">/);
+  assert.match(zh,/mayan-mark-white\.svg[^>]*>Mayan Labs/);
+  assert.match(zh,/data-copy="free">免费<\/p>/);
   assert.match(zh,/<title>AI 助理｜课程报名<\/title>/);
   assert.match(zh,/<h1>.*<em data-copy="theme">AI 助理<\/em><\/h1>/);
   assert.match(zh,/12 月 8 日（星期二）/);
@@ -46,6 +48,8 @@ test('registration defaults to Chinese, offers English, and stays standalone',as
     assert.match(text,/<title>Register for AI Personal Assistant<\/title>/);
     assert.match(text,/<h1>.*<em data-copy="theme">AI Personal Assistant<\/em><\/h1>/);
     assert.doesNotMatch(text,/aligor|阿理哥|阿里哥|preview/i);
+    assert.match(text,/data-copy="free">Free<\/p>/);
+    assert.match(text,/<footer[^>]*>.*codex-color\.svg.*ChatGPT Codex.*hermes-icon\.svg.*Hermes Agent.*nous-research-white\.svg.*Nous Research<\/li>/);
     assert.match(text,/Tuesday, 8 December 2026/);
     assert.match(text,/<option value="2026-12-15" data-copy="closedDate" disabled>Tuesday, 15 December 2026 — Not open yet<\/option>/);
     assert.match(text,/12PM - 4PM/);
