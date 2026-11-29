@@ -55,7 +55,7 @@ export async function partnerTwoDayNoticeLookup(request,env) {
   const c=PARTNER_TWO_DAY_CLASS, b=PARTNER_TWO_DAY_BANK;
   const customer = [
     `你好 ${row.contact_name}，我们已收到你「${c.title}」的报名，目前待付款。`, '',
-    `报名编号：#${row.reference}`, `报名人数：${row.seats} 位`, `上课日期：${c.date}（暂定）`,
+    `报名编号：#${row.reference}`, `报名人数：${row.seats} 位`, `上课日期：${c.date}（${c.dayNote}）`,
     `时间：${c.hours}`, `地点：${c.city}（${c.venueNote}）`, '', `应付金额：${rm(row.amount_rm)}`,
     `银行：${b.bank}`, `户名：${b.holder}`, `户口号码：${b.account}`,
     `转账备注请写 #${row.reference}。付款后请把凭证 WhatsApp 给 +${state.wa}（https://wa.me/${state.wa}）。我们核对款项后会确认名额。`,

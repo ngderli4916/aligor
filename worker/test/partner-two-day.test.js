@@ -66,8 +66,13 @@ test('missing dedicated binding fails closed; old reservation endpoint retired',
 test('form has no amount tick and no upload; payment panel has bank details and WhatsApp button',()=>{
   const html=renderPartnerTwoDay(partnerTwoDayState(setup().env,BEFORE));
   assert.doesNotMatch(html,/amountConfirmed|type="file"|上传付款凭证|otherNames|secondName/);
-  for(const s of ['2026 年 12 月 7–8 日','星期一、二 · 暂定','每天 9AM - 5PM','新山','详细地址待公布','一顿午餐和一次茶点','J & J BUSINESS MANAGEMENT SERVICES','JM0632306-M','Hong Leong Bank','37900006808','RM3,000','买一送一：每 2 位只收 1 位的价钱','超过 20 位请直接 WhatsApp 我们','2026 年 12 月 3 日（星期四）11:59PM','我已付款，WhatsApp 发付款凭证','两天 AI 企业助理课程'])assert.ok(html.includes(s),s);
+  for(const s of ['2026 年 12 月 9–10 日','星期三、四','每天 9AM - 5PM','新山','详细地址待公布','一顿午餐和一次茶点','J & J BUSINESS MANAGEMENT SERVICES','JM0632306-M','Hong Leong Bank','37900006808','RM3,000','买一送一：每 2 位只收 1 位的价钱','超过 20 位请直接 WhatsApp 我们','2026 年 12 月 3 日（星期四）11:59PM','我已付款，WhatsApp 发付款凭证','两天 AI 企业助理课程'])assert.ok(html.includes(s),s);
   assert.doesNotMatch(html,/合作/);
+  assert.doesNotMatch(html,/7–8 日|暂定|星期一、二/);
+  assert.ok(html.includes('我们决定将 12 月份首场两天正课调整至 12 月 9 日及 10 日（星期三、四）'));
+  assert.ok(html.includes('content="两天 AI 企业助理课程报名：12 月 9–10 日（星期三、四），新山。"'));
+  assert.ok(html.includes('content="12 月 9–10 日（星期三、四）· 新山 · 报名截止 12 月 3 日 11:59PM。"'));
+  assert.ok(html.includes('报名截止：2026 年 12 月 3 日（星期四）11:59PM'));
   assert.ok(html.includes("const ref='#'+a.reference"));assert.ok(html.includes("报名编号：'+ref+"));
 });
 
@@ -95,7 +100,7 @@ test('notification lookup is bearer-gated, isolated and uses the exact course pa
   assert.equal((await lookup('2D-000000',secret)).status,400);
   const r=await lookup(first.reference,secret); assert.equal(r.status,200);assert.equal(r.headers.get('cache-control'),'no-store'); const data=await r.json();
   assert.equal(data.phone,'60100000148');assert.match(data.customer,/Hong Leong Bank.*\n户名：J & J BUSINESS MANAGEMENT SERVICES\n户口号码：37900006808/);
-  assert.match(data.customer,/12 月 7–8 日（暂定）/);assert.match(data.customer,/应付金额：RM3,000/);assert.match(data.customer,/核对款项后会确认名额/);
+  assert.match(data.customer,/12 月 9–10 日（星期三、四）/);assert.doesNotMatch(data.customer,/暂定/);assert.match(data.customer,/应付金额：RM3,000/);assert.match(data.customer,/核对款项后会确认名额/);
   for(const channel of [data.customer,data.partner])assert.ok(channel.includes(`报名编号：#${first.reference}`));
   assert.ok(data.customer.includes(`转账备注请写 #${first.reference}`));
   assert.match(data.partner,/2 位/);assert.doesNotMatch(data.partner,/60100000148|37900006808|Test Company/);
