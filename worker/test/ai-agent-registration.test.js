@@ -33,7 +33,9 @@ test('registration defaults to Chinese, offers English, and stays standalone',as
   assert.match(zh,/<title>AI 助理｜课程报名<\/title>/);
   assert.match(zh,/<h1>.*<em data-copy="theme">AI 助理<\/em><\/h1>/);
   assert.match(zh,/12 月 8 日（星期二）/);
-  assert.match(zh,/datetime="2026-12-08"/);
+  assert.match(zh,/<select id="session-date" name="session_date" form="registration" required>/);
+  assert.match(zh,/<option value="2026-12-08" data-copy="date" selected>/);
+  assert.match(zh,/<option value="2026-12-15" data-copy="closedDate" disabled>2026 年 12 月 15 日（星期二）— 暂未开放<\/option>/);
   assert.match(zh,/<button[^>]*>华语<\/button>/);
   assert.match(zh,/<button[^>]*>English<\/button>/);
   for (const label of ['姓名','联系电话','公司名称','行业','提交报名']) assert.ok(zh.includes(label));
@@ -45,6 +47,7 @@ test('registration defaults to Chinese, offers English, and stays standalone',as
     assert.match(text,/<h1>.*<em data-copy="theme">AI Personal Assistant<\/em><\/h1>/);
     assert.doesNotMatch(text,/aligor|阿理哥|阿里哥|preview/i);
     assert.match(text,/Tuesday, 8 December 2026/);
+    assert.match(text,/<option value="2026-12-15" data-copy="closedDate" disabled>Tuesday, 15 December 2026 — Not open yet<\/option>/);
     assert.match(text,/12PM - 4PM/);
     assert.match(text,/Taman Impian Emas/);
     for(const [key,label] of Object.entries({name:'Name',phone:'Contact Number',company:'Company Name',industry:'Industry'})) {
@@ -111,4 +114,14 @@ test('only one of two last-seat requests succeeds and a full class has no usable
   const reopened=await worker.fetch(new Request('https://course.test/register-ai-agent'),env);
   assert.doesNotMatch(await reopened.text(),/<form id="registration"[^>]*\shidden>/);
   assert.equal((await worker.fetch(request({...valid,phone:'012 333 5555'}),env)).status,200);
+});
+
+
+test('a direct request cannot register for the disabled date or another date',async()=>{
+  const env={DB:{prepare(){throw Error('Disabled session must not access D1');}}};
+  for(const session_date of ['2026-12-15','2026-11-26','',null]){
+    const response=await worker.fetch(request({...valid,session_date}),env);
+    assert.equal(response.status,409);
+    assert.equal((await response.json()).code,'session_unavailable');
+  }
 });
