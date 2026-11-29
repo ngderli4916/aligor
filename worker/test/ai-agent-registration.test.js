@@ -49,7 +49,7 @@ test('registration defaults to Chinese, offers English, and stays standalone',as
     assert.match(text,/<h1>.*<em data-copy="theme">AI Personal Assistant<\/em><\/h1>/);
     assert.doesNotMatch(text,/aligor|阿理哥|阿里哥|preview/i);
     assert.match(text,/data-copy="free">Free<\/p>/);
-    assert.match(text,/<footer[^>]*>.*codex-color\.svg.*ChatGPT Codex.*hermes-icon\.svg.*Hermes Agent.*nous-research-white\.svg.*Nous Research<\/li>/);
+    assert.match(text,/<footer[^>]*>.*alt=\"ChatGPT\".*alt=\"Codex\".*alt=\"Hermes Agent\".*<\/footer>/);assert.doesNotMatch(text.slice(text.indexOf('<footer')),/mayan-mark|Nous Research/);
     assert.match(text,/Tuesday, 8 December 2026/);
     assert.match(text,/<option value="2026-12-15" data-copy="closedDate" disabled>Tuesday, 15 December 2026 — Not open yet<\/option>/);
     assert.match(text,/12PM - 4PM/);
