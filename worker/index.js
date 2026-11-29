@@ -3,7 +3,7 @@ import { notifyPartnerTwoDay, partnerTwoDayNoticeLookup } from './partner-two-da
 import { partnerTwoDayPage, reservePartnerTwoDay, registerPartnerTwoDay } from './partner-two-day.js';
 import { STATUSES, normalizePhone, cleanText, waUrl, csvEscape, htmlEscape, parseBotCommand, MALAYSIA_STATES, HEARD_FROM_OPTIONS, REFERRAL_OPTION } from './lib.js';
 import { recordView, getStats } from './analytics.js';
-import { AI_AGENT_BATCH, buildCustomerMessage, buildLeadNotification, leadCode, parseLeadCode, redactSecrets } from './notify.js';
+import { AI_AGENT_BATCH, AI_AGENT_CURRENT_BATCH, isAiAgentBatch, buildCustomerMessage, buildLeadNotification, leadCode, parseLeadCode, redactSecrets } from './notify.js';
 import { CHECKIN_PATH, CHECKIN_API, workshopCheckin, workshopCheckinPage } from './workshop-checkin.js';
 import { PREVIEW_SESSIONS, registerPage, loginPage, adminPage } from './ui.js';
 import { PACKAGES, promoState, currentPackages, ClassError, createRegistration, notifyClassRegistration, paymentUrl, findByToken, publicPaymentView, recordPaymentPageOpened, submitPayment, listClassRegistrations, classEvents, classCsv, adminAction, setClassNotes } from './classreg.js';
@@ -228,8 +228,8 @@ async function createLead(request,env,ctx) {
 // Real numbers only: distinct people overall, and registrations per session. Cancelled sign-ups are not counted.
 async function registrationStats(env) {
   try {
-    const total=(await env.DB.prepare("SELECT COUNT(DISTINCT phone_e164) n FROM leads WHERE status!='cancelled' AND batch!=?").bind(AI_AGENT_BATCH).first())?.n||0;
-    const rows=(await env.DB.prepare("SELECT batch,COUNT(*) n FROM leads WHERE status!='cancelled' AND batch!=? GROUP BY batch").bind(AI_AGENT_BATCH).all()).results;
+    const total=(await env.DB.prepare("SELECT COUNT(DISTINCT phone_e164) n FROM leads WHERE status!='cancelled' AND batch NOT IN (?,?)").bind(AI_AGENT_BATCH,AI_AGENT_CURRENT_BATCH).first())?.n||0;
+    const rows=(await env.DB.prepare("SELECT batch,COUNT(*) n FROM leads WHERE status!='cancelled' AND batch NOT IN (?,?) GROUP BY batch").bind(AI_AGENT_BATCH,AI_AGENT_CURRENT_BATCH).all()).results;
     return {total,byBatch:Object.fromEntries(rows.map(row=>[row.batch,row.n]))};
   } catch(error) { console.error('registration_stats_failed',redactSecrets(error?.message,env)); return null; }
 }
@@ -327,7 +327,7 @@ async function handleCommand(env,chatId,text) {
 async function notifyNewLead(env,lead,options={}) {
   if(!env.TELEGRAM_BOT_TOKEN||!env.TELEGRAM_CHAT_ID){await safeEvent(env,lead.id,'telegram_skipped','system','missing_telegram_config');return;}
   try{
-    const registrationCount=lead.batch===AI_AGENT_BATCH ? await countAiAgentRegistrations(env) : null;
+    const registrationCount=isAiAgentBatch(lead.batch) ? await countAiAgentRegistrations(env,lead.batch) : null;
     const {text}=buildLeadNotification(lead,env,{...options,registrationCount});
     const response=await sendText(env,env.TELEGRAM_CHAT_ID,text);
     if(!response||!response.ok)throw new Error(`telegram_http_${response?.status??'none'}`);

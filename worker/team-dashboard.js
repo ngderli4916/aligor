@@ -6,13 +6,13 @@
 //     TEAM_DASHBOARD_LINK_KEY secret. Rotating that secret revokes the old link.
 //  2. Cloudflare Access application JWT (signature, issuer, audience, expiry) + email allowlist.
 // With neither configured, or a missing/wrong key/token, no lead data is returned.
-import { AI_AGENT_BATCH, leadCode } from './notify.js';
+import { AI_AGENT_BATCH, AI_AGENT_CURRENT_BATCH, leadCode } from './notify.js';
 import { CHECKIN_EVENT } from './workshop-checkin.js';
 
 export const TEAM_DASHBOARD_PATH = '/team/ai-personal-assistant';
 export const TEAM_DASHBOARD_API = `${TEAM_DASHBOARD_PATH}/api/registrations`;
 const ATTENDANCE_API = `${TEAM_DASHBOARD_PATH}/api/attendance`;
-// Fixed on the server. No request parameter can widen or switch this filter.
+// Only the fixed course source and two server-selected cohorts are readable.
 const SOURCE = 'ai-agent-registration';
 const MAX_ROWS = 2000;
 const CLOCK_SKEW_S = 60;
@@ -38,7 +38,8 @@ export function isTeamDashboardPath(path) {
 }
 
 export async function teamDashboardRoute(request, env) {
-  const path = new URL(request.url).pathname;
+  const url = new URL(request.url);
+  const path = url.pathname;
   const isApi = path === TEAM_DASHBOARD_API || path === ATTENDANCE_API;
   const isPage = path === TEAM_DASHBOARD_PATH || path === `${TEAM_DASHBOARD_PATH}/`;
   if (!isApi && !isPage) return jsonResponse({ ok: false, error: 'Not found' }, 404);
@@ -54,7 +55,7 @@ export async function teamDashboardRoute(request, env) {
   const access = await verifyTeamAccess(request, env);
   if (!access.ok) return jsonResponse({ ok: false, error: access.message }, access.status);
   try {
-    return jsonResponse({ ok: true, ...(await listCourseRegistrations(env,path===ATTENDANCE_API)) });
+    return jsonResponse({ ok: true, ...(await listCourseRegistrations(env,path===ATTENDANCE_API,path===TEAM_DASHBOARD_API && url.searchParams.get('cohort')==='2026-12-08' ? AI_AGENT_CURRENT_BATCH : AI_AGENT_BATCH)) });
   } catch (error) {
     // Never log lead rows or tokens; the error class/message is enough to debug.
     console.error('team_dashboard_read_failed', String(error?.name || 'Error'));
@@ -64,9 +65,9 @@ export async function teamDashboardRoute(request, env) {
 
 // ---------- data ----------
 
-export async function listCourseRegistrations(env, attendance=false) {
+export async function listCourseRegistrations(env, attendance=false, batch=AI_AGENT_BATCH) {
   const where = "WHERE batch=? AND source=? AND status!='cancelled'";
-  const binds = [AI_AGENT_BATCH, SOURCE];
+  const binds = [batch, SOURCE];
   const total = (await env.DB.prepare(`SELECT COUNT(*) AS n FROM leads ${where}`).bind(...binds).first())?.n || 0;
   const extra=attendance?`,(SELECT e.created_at FROM lead_events e WHERE e.lead_id=leads.id AND e.event_type=? ORDER BY e.id LIMIT 1) AS checked_at,
   (SELECT e.details FROM lead_events e WHERE e.lead_id=leads.id AND e.event_type=? ORDER BY e.id LIMIT 1) AS checkin_type`:'';
@@ -217,7 +218,7 @@ header{padding-top:24px}.eyebrow{margin:0;color:var(--accent);font-size:.78rem;f
 .summary{display:flex;min-width:0;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
 .total{margin:0}.total b{display:block;font-size:2.6rem;line-height:1;font-variant-numeric:tabular-nums}.total span{color:var(--muted);font-size:.85rem}
 .meta{color:var(--muted);font-size:.8rem;margin:.35rem 0 0;overflow-wrap:anywhere}
-.tools{display:flex;gap:8px;margin:16px 0 12px}.tools input{flex:1;min-width:0;font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:.6rem .8rem}
+.tools{display:flex;gap:8px;margin:16px 0 12px}nav.tools{flex-wrap:wrap}.tools input{flex:1;min-width:0;font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:.6rem .8rem}
 button{font:inherit;font-weight:650;border:0;border-radius:10px;background:var(--accent);color:var(--accent-ink);padding:.6rem 1rem;min-height:44px;cursor:pointer;white-space:nowrap}button:disabled{opacity:.6;cursor:wait}
 input:focus-visible,button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .notice{border-radius:10px;padding:.75rem 1rem;margin:0 0 12px}.notice.warn{background:var(--warn-bg);color:var(--warn)}.notice.err{background:var(--err-bg);color:var(--err)}.notice:empty{display:none}
@@ -238,14 +239,14 @@ footer{max-width:1100px;margin:0 auto;padding:16px;color:var(--muted);font-size:
 </style></head><body>
 <header><p class="eyebrow">团队看板 · 只读</p><h1>AI 助理｜报名名单</h1>
 <section class="summary" aria-live="polite"><p class="total"><span>有效报名</span><b id="total">—</b></p><p class="meta" id="meta">读取中…</p></section></header>
-<main><nav class="tools" aria-label="看板列表"><button id="registration-tab" type="button" aria-pressed="true">报名名单</button><button id="attendance-tab" type="button" aria-pressed="false">签到列表</button></nav><div class="tools"><input id="q" type="search" placeholder="搜索姓名或公司" aria-label="搜索姓名或公司" autocomplete="off"><button id="refresh" type="button">刷新</button></div>
+<main><nav class="tools" aria-label="看板列表"><button id="registration-tab" type="button" aria-pressed="true">11 月 26 日报名</button><button id="second-tab" type="button" aria-pressed="false">12 月 8 日报名</button><button id="attendance-tab" type="button" aria-pressed="false">签到列表</button></nav><div class="tools"><input id="q" type="search" placeholder="搜索姓名或公司" aria-label="搜索姓名或公司" autocomplete="off"><button id="refresh" type="button">刷新</button></div>
 <p id="notice" class="notice" role="alert"></p><p id="count" class="count"></p>
 <div id="empty" class="empty" hidden></div>
 <table id="table" hidden><thead><tr><th>报名 ID</th><th>姓名</th><th>公司</th><th>行业</th><th>联系电话</th><th id="time-head">报名时间（UTC+8）</th></tr></thead><tbody id="rows"></tbody></table></main>
 <footer>只显示「AI 助理」课程的有效报名（已排除取消）。名单含完整电话，请勿把本页链接转发到团队以外。</footer>
 <script>
 const $=s=>document.querySelector(s),q=$('#q'),btn=$('#refresh'),rows=$('#rows'),table=$('#table'),empty=$('#empty'),notice=$('#notice'),count=$('#count');
-let list=[],loaded=false,attendance=false,generation=0;
+let list=[],loaded=false,attendance=false,second=false,generation=0;
 let linkKey=new URLSearchParams(location.hash.slice(1)).get('k');
 const cell=(cls,text,label)=>{const td=document.createElement('td');td.className=cls;td.textContent=text;if(label)td.dataset.label=label;return td};
 const phoneCell=r=>{const td=cell('phone',r.phone||'—','电话');if(typeof r.whatsapp_url==='string'&&r.whatsapp_url.startsWith('https://wa.me/')){const a=document.createElement('a');a.className='wa';a.href=r.whatsapp_url;a.target='_blank';a.rel='noopener noreferrer';a.textContent='WhatsApp';a.setAttribute('aria-label','WhatsApp '+r.name);td.append(a)}return td};
@@ -263,7 +264,7 @@ async function load(){
   const run=++generation;
   btn.disabled=true;btn.textContent='读取中…';notice.textContent='';notice.className='notice';
   try{
-    const res=await fetch(attendance?'${ATTENDANCE_API}':'${TEAM_DASHBOARD_API}',{cache:'no-store',credentials:'same-origin',headers:linkKey?{accept:'application/json','${LINK_KEY_HEADER}':linkKey}:{accept:'application/json'}});
+    const res=await fetch(attendance?'${ATTENDANCE_API}':'${TEAM_DASHBOARD_API}'+(second?'?cohort=2026-12-08':''),{cache:'no-store',credentials:'same-origin',headers:linkKey?{accept:'application/json','${LINK_KEY_HEADER}':linkKey}:{accept:'application/json'}});
     let data=null;try{data=await res.json()}catch{}
     if(run!==generation)return;
     if(!res.ok||!data||!data.ok){
@@ -281,8 +282,8 @@ async function load(){
     $('#meta').textContent=loaded?'以下仍是上次读取的名单':'';
   }finally{if(run===generation){btn.disabled=false;btn.textContent='刷新';render()}}
 }
-function selectTab(value){attendance=value;list=[];loaded=false;$('#meta').textContent='读取中…';$('#total').textContent='—';$('#attendance-tab').setAttribute('aria-pressed',String(value));$('#registration-tab').setAttribute('aria-pressed',String(!value));$('#time-head').textContent=value?'签到状态／时间（UTC+8）':'报名时间（UTC+8）';render();load();}
-$('#registration-tab').addEventListener('click',()=>selectTab(false));$('#attendance-tab').addEventListener('click',()=>selectTab(true));
+function selectTab(value,next=false){attendance=value;second=next;$('#second-tab').setAttribute('aria-pressed',String(next));list=[];loaded=false;$('#meta').textContent='读取中…';$('#total').textContent='—';$('#attendance-tab').setAttribute('aria-pressed',String(value));$('#registration-tab').setAttribute('aria-pressed',String(!value&&!next));$('#time-head').textContent=value?'签到状态／时间（UTC+8）':'报名时间（UTC+8）';render();load();}
+$('#second-tab').addEventListener('click',()=>selectTab(false,true));$('#registration-tab').addEventListener('click',()=>selectTab(false));$('#attendance-tab').addEventListener('click',()=>selectTab(true));
 q.addEventListener('input',render);btn.addEventListener('click',load);
 addEventListener('hashchange',()=>{linkKey=new URLSearchParams(location.hash.slice(1)).get('k');list=[];loaded=false;$('#total').textContent='—';load()});load();
 </script></body></html>`;

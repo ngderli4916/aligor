@@ -49,6 +49,8 @@ test('2. the page shows the real number of people who registered', async () => {
   addLead(env, { phone: '60111111111' });
   addLead(env, { phone: '60122222222' });
   addLead(env, { phone: '60133333333', batch: 'PREVIEW-1014' });
+  addLead(env, { phone: '60144444444', batch: 'AI-AGENT-REGISTRATION' });
+  addLead(env, { phone: '60155555555', batch: 'AI-AGENT-REGISTRATION-20261208' });
   const { html } = await page(env);
   assert.ok(html.includes('已有 <b>3</b> 人报名免费 AI Preview'));
   assert.ok(html.includes('const counts={"PREVIEW-1007":2,"PREVIEW-1014":1}'));

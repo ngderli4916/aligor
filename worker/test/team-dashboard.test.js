@@ -86,7 +86,7 @@ test('page shell for a member carries no lead data and no full numbers', async (
   assert.match(res.headers.get('content-security-policy'), /default-src 'none'/);
   const html = await res.text();
   assert.match(html, /<title>团队报名看板<\/title>/);
-  for (const label of ['有效报名', '搜索姓名或公司', '刷新', '报名 ID', '报名时间（UTC+8）', '目前还没有人报名', '读取失败']) assert.ok(html.includes(label), label);
+  for (const label of ['11 月 26 日报名', '12 月 8 日报名', '有效报名', '搜索姓名或公司', '刷新', '报名 ID', '报名时间（UTC+8）', '目前还没有人报名', '读取失败']) assert.ok(html.includes(label), label);
   assertNoLeadData(html);
   assert.ok(!/setInterval|setTimeout/.test(html), 'no polling');
   assert.ok(!/\b(edit|delete|export|csv)\b/i.test(html), 'read-only page');
@@ -96,16 +96,24 @@ test('page shell for a member carries no lead data and no full numbers', async (
 test('a new public registration shows up on the next refresh; cancelling removes it from the count', async () => {
   const { raw, env } = setup();
   const token = await keys.sign();
-  const before = await (await worker.fetch(get(TEAM_DASHBOARD_API, token), env)).json();
+  const december = `${TEAM_DASHBOARD_API}?cohort=2026-12-08`;
+  const denied = await worker.fetch(get(december), env);
+  assert.equal(denied.status, 401); assertNoStore(denied); assertNoLeadData(await denied.text());
+  const before = await (await worker.fetch(get(december, token), env)).json();
   const reg = await worker.fetch(new Request(`${ORIGIN}/api/register-ai-agent`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Newest Synthetic', phone: '010 0000 0909', company: 'Fresh Co', industry: 'Services' }) }), env);
   assert.equal(reg.status, 200);
-  const after = await (await worker.fetch(get(TEAM_DASHBOARD_API, token), env)).json();
+  const after = await (await worker.fetch(get(december, token), env)).json();
+  assert.equal(before.total, 0);
+  const archive = await (await worker.fetch(get(TEAM_DASHBOARD_API, token), env)).json();
+  assert.deepEqual(archive.registrations.map(r => r.name), ['Beta Sample', '甲 同学']);
+  const attendance = await (await worker.fetch(get(`${TEAM_DASHBOARD_PATH}/api/attendance?cohort=2026-12-08`, token), env)).json();
+  assert.deepEqual(attendance.registrations.map(r => r.name), ['Beta Sample', '甲 同学']);
   assert.equal(after.total, before.total + 1);
   assert.equal(after.registrations[0].name, 'Newest Synthetic');
   assert.equal(after.registrations[0].phone, '+60 1000000909');
   assert.equal(after.registrations[0].whatsapp_url, 'https://wa.me/601000000909');
   raw.prepare("UPDATE leads SET status='cancelled' WHERE name='Newest Synthetic'").run();
-  const cancelled = await (await worker.fetch(get(TEAM_DASHBOARD_API, token), env)).json();
+  const cancelled = await (await worker.fetch(get(december, token), env)).json();
   assert.equal(cancelled.total, before.total);
   assert.ok(!cancelled.registrations.some(r => r.name === 'Newest Synthetic'));
 });

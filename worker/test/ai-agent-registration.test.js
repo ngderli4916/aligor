@@ -32,7 +32,8 @@ test('registration defaults to Chinese, offers English, and stays standalone',as
   assert.match(zh,/<html lang="zh-Hans">/);
   assert.match(zh,/<title>AI 助理｜课程报名<\/title>/);
   assert.match(zh,/<h1>.*<em data-copy="theme">AI 助理<\/em><\/h1>/);
-  assert.match(zh,/11 月 26 日（星期四）/);
+  assert.match(zh,/12 月 8 日（星期二）/);
+  assert.match(zh,/datetime="2026-12-08"/);
   assert.match(zh,/<button[^>]*>华语<\/button>/);
   assert.match(zh,/<button[^>]*>English<\/button>/);
   for (const label of ['姓名','联系电话','公司名称','行业','提交报名']) assert.ok(zh.includes(label));
@@ -43,7 +44,7 @@ test('registration defaults to Chinese, offers English, and stays standalone',as
     assert.match(text,/<title>Register for AI Personal Assistant<\/title>/);
     assert.match(text,/<h1>.*<em data-copy="theme">AI Personal Assistant<\/em><\/h1>/);
     assert.doesNotMatch(text,/aligor|阿理哥|阿里哥|preview/i);
-    assert.match(text,/Thursday, 26 November 2026/);
+    assert.match(text,/Tuesday, 8 December 2026/);
     assert.match(text,/12PM - 4PM/);
     assert.match(text,/Taman Impian Emas/);
     for(const [key,label] of Object.entries({name:'Name',phone:'Contact Number',company:'Company Name',industry:'Industry'})) {
@@ -56,12 +57,13 @@ test('stores a separate CRM lead, sends one operator notification and keeps Prev
   const raw=new DatabaseSync(':memory:');t.after(()=>raw.close());
   raw.exec(readFileSync(new URL('./schema.sql',import.meta.url),'utf8'));
   raw.prepare("INSERT INTO leads(public_id,name,phone_e164,batch,course,created_at,updated_at) VALUES('prev','Existing','60123456789','PREVIEW-1118','Preview','a','a')").run();
+  raw.prepare("INSERT INTO leads(public_id,name,phone_e164,batch,course,source,created_at,updated_at) VALUES('old','Archived','60123456789','AI-AGENT-REGISTRATION','AI Agent Course','ai-agent-registration','a','a')").run();
   const DB={prepare(sql){return{bind(...args){return{first:async()=>raw.prepare(sql).get(...args)??null,run:async()=>raw.prepare(sql).run(...args)};}};}};
   const calls=[];
   t.mock.method(globalThis,'fetch',async(url,opts)=>{calls.push([url,JSON.parse(opts.body)]);return new Response('{}',{status:200});});
   const env={DB,TELEGRAM_BOT_TOKEN:'test-token',TELEGRAM_CHAT_ID:'test-chat',PARTNER_SIGNUP_WEBHOOK_URL:'https://hooks.example.test/webhook/aligor-partner-registration',PARTNER_SIGNUP_WEBHOOK_SECRET:'fixture-secret'};
   for(const [data,status,headers] of [[null,400],[{...valid,company:''},400],[{...valid,phone:'abc0123456789'},400],[valid,403,{origin:'https://other.test'}],[{...valid,foo:'x'.repeat(4096)},413],[{...valid,website:'spam'},200]])assert.equal((await worker.fetch(request(data,headers),env)).status,status);
-  assert.equal(raw.prepare('SELECT count(*) AS n FROM leads').get().n,1);
+  assert.equal(raw.prepare('SELECT count(*) AS n FROM leads').get().n,2);
   assert.equal(calls.length,0);
   for(const phone of ['012 345 6789','+60 12 345 6789']){
     const jobs=[];
@@ -69,10 +71,11 @@ test('stores a separate CRM lead, sends one operator notification and keeps Prev
     assert.equal(r.status,200);assert.deepEqual(await r.json(),{ok:true});await Promise.all(jobs);
   }
   const rows=raw.prepare('SELECT * FROM leads ORDER BY id').all();
-  assert.equal(rows.length,2);assert.equal(rows[0].name,'Existing');
-  const lead=rows[1]; assert.equal(lead.batch,'AI-AGENT-REGISTRATION');assert.equal(lead.source,'ai-agent-registration');assert.equal(lead.phone_e164,'60123456789');assert.equal(lead.company,'Demo & Co');assert.equal(lead.industry,'Retail');assert.equal(lead.consent_whatsapp,0);
+  assert.equal(rows.length,3);assert.equal(rows[0].name,'Existing');assert.equal(rows[1].name,'Archived');assert.equal(rows[1].updated_at,'a');
+  const lead=rows[2]; assert.equal(lead.batch,'AI-AGENT-REGISTRATION-20261208');assert.equal(lead.source,'ai-agent-registration');assert.equal(lead.phone_e164,'60123456789');assert.equal(lead.company,'Demo & Co');assert.equal(lead.industry,'Retail');assert.equal(lead.consent_whatsapp,0);
   assert.equal(calls.length,2);
   const [,telegram]=calls.find(([url])=>/\/sendMessage$/.test(url));
+  assert.match(telegram.text,/批次：AI-AGENT-REGISTRATION-20261208$/m);
   assert.equal(telegram.chat_id,'test-chat');assert.match(telegram.text,/AI Agent Course[\s\S]*Test Student[\s\S]*60123456789[\s\S]*Demo &amp; Co[\s\S]*Retail/);assert.doesNotMatch(telegram.text,/Preview/);assert.match(telegram.text,/^目前已有 1 人报名$/m);
   const hook=calls.find(([url])=>String(url)===env.PARTNER_SIGNUP_WEBHOOK_URL);
   assert.deepEqual(hook?.[1],{event:'aligor.partner-registration.created',leadId:lead.id});
@@ -84,8 +87,10 @@ test('only one of two last-seat requests succeeds and a full class has no usable
   const raw=new DatabaseSync(':memory:');t.after(()=>raw.close());
   raw.exec(readFileSync(new URL('./schema.sql',import.meta.url),'utf8'));
   const seed=raw.prepare('INSERT INTO leads(public_id,name,phone_e164,batch,source,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)');
-  for(let i=0;i<19;i++)seed.run(`p${i}`,'Fixture',`601100000${i.toString().padStart(2,'0')}`,'AI-AGENT-REGISTRATION','ai-agent-registration','new','a','a');
-  seed.run('cancelled','Fixture','60125555555','AI-AGENT-REGISTRATION','ai-agent-registration','cancelled','a','a');
+  for(let i=0;i<19;i++)seed.run(`p${i}`,'Fixture',`601100000${i.toString().padStart(2,'0')}`,'AI-AGENT-REGISTRATION-20261208','ai-agent-registration','new','a','a');
+  seed.run('cancelled','Fixture','60125555555','AI-AGENT-REGISTRATION-20261208','ai-agent-registration','cancelled','a','a');
+  for(let i=0;i<20;i++)seed.run(`old${i}`,'Previous cohort',`601900000${String(i).padStart(2,'0')}`,'AI-AGENT-REGISTRATION','ai-agent-registration','new','a','a');
+  seed.run('wrong-source','Fixture','60129999999','AI-AGENT-REGISTRATION-20261208','manual-import','new','a','a');
   seed.run('other','Fixture','60126666666','PREVIEW-1118','aligor','new','a','a');
   const DB={prepare(sql){return{bind(...args){return{first:async()=>raw.prepare(sql).get(...args)??null,run:async()=>raw.prepare(sql).run(...args)};}};}};
   const calls=[];
@@ -94,7 +99,7 @@ test('only one of two last-seat requests succeeds and a full class has no usable
   const results=await Promise.all(['012 345 6789','012 987 6543'].map(phone=>worker.fetch(request({...valid,phone}),env)));
   assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);
   assert.equal((await results.find(r=>r.status===409).json()).code,'registration_full');
-  assert.equal(raw.prepare("SELECT count(*) n FROM leads WHERE batch='AI-AGENT-REGISTRATION' AND status!='cancelled'").get().n,20);
+  assert.equal(raw.prepare("SELECT count(*) n FROM leads WHERE batch='AI-AGENT-REGISTRATION-20261208' AND source='ai-agent-registration' AND status!='cancelled'").get().n,20);
   assert.equal(calls.length,2);
   for(const [suffix,copy] of [['','本期报名已满，请下次再来报名。'],['?lang=en','This class is full. Please register for the next session.']]){
     const response=await worker.fetch(new Request('https://course.test/register-ai-agent'+suffix),env);

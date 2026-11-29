@@ -1,5 +1,5 @@
 import { cleanText, normalizePhone } from './lib.js';
-import { AI_AGENT_BATCH } from './notify.js';
+import { AI_AGENT_CURRENT_BATCH } from './notify.js';
 
 
 const SOURCE = 'ai-agent-registration';
@@ -43,9 +43,9 @@ export async function saveAiAgentRegistration(request, env) {
   const lead=await env.DB.prepare(`INSERT INTO leads(public_id,name,phone_e164,batch,course,company,industry,source,status,consent_whatsapp,created_at,updated_at)
     SELECT ?,?,?,?,?,?,?,?,'new',0,?,? WHERE (SELECT COUNT(*) FROM leads WHERE ${ACTIVE_SCOPE}) < ?
     ON CONFLICT(phone_e164,batch) DO NOTHING RETURNING id,name,phone_e164,batch,course,company,industry,created_at`)
-    .bind(crypto.randomUUID().slice(0,8).toUpperCase(),name,phone,AI_AGENT_BATCH,COURSE,company,industry,SOURCE,stamp,stamp,AI_AGENT_BATCH,SOURCE,CAPACITY).first();
+    .bind(crypto.randomUUID().slice(0,8).toUpperCase(),name,phone,AI_AGENT_CURRENT_BATCH,COURSE,company,industry,SOURCE,stamp,stamp,AI_AGENT_CURRENT_BATCH,SOURCE,CAPACITY).first();
   if (!lead) {
-    const duplicate = await env.DB.prepare('SELECT 1 AS known FROM leads WHERE phone_e164=? AND batch=?').bind(phone,AI_AGENT_BATCH).first();
+    const duplicate = await env.DB.prepare('SELECT 1 AS known FROM leads WHERE phone_e164=? AND batch=?').bind(phone,AI_AGENT_CURRENT_BATCH).first();
     if (!duplicate || (await countAiAgentRegistrations(env)) >= CAPACITY) {
       return {status:409,body:{ok:false,code:'registration_full',error:FULL_COPY.en.fullMessage}};
     }
@@ -55,18 +55,18 @@ export async function saveAiAgentRegistration(request, env) {
 }
 
 // Public headcount for the registration page: same filter as the team board, number only.
-export async function countAiAgentRegistrations(env) {
+export async function countAiAgentRegistrations(env, batch=AI_AGENT_CURRENT_BATCH) {
   if (!env?.DB) return null;
   try {
-    const row=await env.DB.prepare(`SELECT COUNT(*) AS n FROM leads WHERE ${ACTIVE_SCOPE}`).bind(AI_AGENT_BATCH,SOURCE).first();
+    const row=await env.DB.prepare(`SELECT COUNT(*) AS n FROM leads WHERE ${ACTIVE_SCOPE}`).bind(batch,SOURCE).first();
     const n=Number(row?.n);
     return Number.isInteger(n)&&n>=0?n:null;
   } catch { console.error('ai_agent_count_failed'); return null; }
 }
 
 const COPY={
-  zh:{lang:'zh-Hans',title:'AI 助理｜课程报名',description:'报名 AI 助理课程，学习如何用 AI 助理处理日常工作。',eyebrow:'课程报名',theme:'AI 助理',intro:'学习如何用 AI 助理处理日常工作。',dateLabel:'日期',date:'2026 年 11 月 26 日（星期四）',timeLabel:'时间',locationLabel:'地点',details:'报名资料',name:'姓名',phone:'联系电话',company:'公司名称',industry:'行业',phoneHint:'例如 +60 12 345 6789',industryHint:'例如：零售或制造业',privacy:'你的联系方式仅用于这堂课的报名跟进。',submit:'提交报名',sending:'提交中…',done:'已收到报名',thanks:'谢谢！我们会联系你，跟进课程安排。',noscript:'请启用 JavaScript 后再提交报名。',failed:'暂时无法提交，请再试一次。',phoneError:'请输入有效的马来西亚联系电话。',requiredError:'请填写全部四项资料。',countOne:'目前已有 {n} 人报名',countMany:'目前已有 {n} 人报名'},
-  en:{lang:'en',title:'Register for AI Personal Assistant',description:'Register for the AI Personal Assistant course and learn how AI agents can help with everyday work.',eyebrow:'Course Registration',theme:'AI Personal Assistant',intro:'Learn how AI agents can help with everyday work.',dateLabel:'Date',date:'Thursday, 26 November 2026',timeLabel:'Time',locationLabel:'Location',details:'Your details',name:'Name',phone:'Contact Number',company:'Company Name',industry:'Industry',phoneHint:'e.g. +60 12 345 6789',industryHint:'e.g. Retail or Manufacturing',privacy:'We’ll use your contact details to follow up about this course.',submit:'Submit registration',sending:'Submitting…',done:'Registration received',thanks:'Thank you. We’ll contact you about the class.',noscript:'Please enable JavaScript to submit your registration.',failed:'Could not submit. Please try again.',phoneError:'Enter a valid Malaysian contact number.',requiredError:'Please complete all four fields.',countOne:'{n} person has registered so far',countMany:'{n} people have registered so far'}
+  zh:{lang:'zh-Hans',title:'AI 助理｜课程报名',description:'报名 AI 助理课程，学习如何用 AI 助理处理日常工作。',eyebrow:'课程报名',theme:'AI 助理',intro:'学习如何用 AI 助理处理日常工作。',dateLabel:'日期',date:'2026 年 12 月 8 日（星期二）',timeLabel:'时间',locationLabel:'地点',details:'报名资料',name:'姓名',phone:'联系电话',company:'公司名称',industry:'行业',phoneHint:'例如 +60 12 345 6789',industryHint:'例如：零售或制造业',privacy:'你的联系方式仅用于这堂课的报名跟进。',submit:'提交报名',sending:'提交中…',done:'已收到报名',thanks:'谢谢！我们会联系你，跟进课程安排。',noscript:'请启用 JavaScript 后再提交报名。',failed:'暂时无法提交，请再试一次。',phoneError:'请输入有效的马来西亚联系电话。',requiredError:'请填写全部四项资料。',countOne:'目前已有 {n} 人报名',countMany:'目前已有 {n} 人报名'},
+  en:{lang:'en',title:'Register for AI Personal Assistant',description:'Register for the AI Personal Assistant course and learn how AI agents can help with everyday work.',eyebrow:'Course Registration',theme:'AI Personal Assistant',intro:'Learn how AI agents can help with everyday work.',dateLabel:'Date',date:'Tuesday, 8 December 2026',timeLabel:'Time',locationLabel:'Location',details:'Your details',name:'Name',phone:'Contact Number',company:'Company Name',industry:'Industry',phoneHint:'e.g. +60 12 345 6789',industryHint:'e.g. Retail or Manufacturing',privacy:'We’ll use your contact details to follow up about this course.',submit:'Submit registration',sending:'Submitting…',done:'Registration received',thanks:'Thank you. We’ll contact you about the class.',noscript:'Please enable JavaScript to submit your registration.',failed:'Could not submit. Please try again.',phoneError:'Enter a valid Malaysian contact number.',requiredError:'Please complete all four fields.',countOne:'{n} person has registered so far',countMany:'{n} people have registered so far'}
 };
 
 export function aiAgentRegistrationPage(language, count=null) {
@@ -81,7 +81,7 @@ export function aiAgentRegistrationPage(language, count=null) {
 main{min-height:calc(100svh - 72px);padding-top:2rem}.language{max-width:1170px;margin:auto;padding:1.1rem clamp(1.15rem,6vw,5rem) 0;display:flex;justify-content:flex-end;gap:.4rem}.language button{width:auto;padding:.5rem .9rem;min-height:44px;border:1px solid var(--edge);background:#101f31;color:var(--ice);font-size:.85rem}.language button:hover{border-color:var(--cyan)}.language button[aria-pressed=true]{background:var(--cyan);color:var(--navy);border-color:var(--cyan)}html[lang=zh-Hans] h1{letter-spacing:-.045em}.headcount{display:inline-flex;align-items:center;gap:.55rem;margin:1.3rem 0 0;padding:.5rem .95rem;border:1px solid var(--edge);border-radius:999px;background:#0c2236;color:var(--ice);font-weight:650}.headcount:before{content:'';width:9px;height:9px;border-radius:50%;background:var(--cyan);box-shadow:0 0 0 4px #56d8ef33}.headcount strong{color:var(--cyan);font-size:1.15em}@media(max-width:740px){main{min-height:0;padding-top:1rem}}
 </style></head><body><nav class="language" aria-label="Language / 语言"><button type="button" lang="zh-Hans" data-language="zh" aria-pressed="${initial==='zh'}">华语</button><button type="button" lang="en" data-language="en" aria-pressed="${initial==='en'}">English</button></nav>
 <main><header><p class="eyebrow" data-copy="eyebrow">${t.eyebrow}</p><h1><em data-copy="theme">${t.theme}</em></h1><p class="intro" data-copy="intro">${t.intro}</p>
-<dl class="class-details"><div><dt data-copy="dateLabel">${t.dateLabel}</dt><dd><time datetime="2026-11-26" data-copy="date">${t.date}</time></dd></div><div><dt data-copy="timeLabel">${t.timeLabel}</dt><dd>12PM - 4PM</dd></div><div><dt data-copy="locationLabel">${t.locationLabel}</dt><dd>Taman Impian Emas</dd></div></dl>${n?`<p class="headcount" data-count="${n}">${countText.replace(String(n),`<strong>${n}</strong>`)}</p>`:''}</header>
+<dl class="class-details"><div><dt data-copy="dateLabel">${t.dateLabel}</dt><dd><time datetime="2026-12-08" data-copy="date">${t.date}</time></dd></div><div><dt data-copy="timeLabel">${t.timeLabel}</dt><dd>12PM - 4PM</dd></div><div><dt data-copy="locationLabel">${t.locationLabel}</dt><dd>Taman Impian Emas</dd></div></dl>${n?`<p class="headcount" data-count="${n}">${countText.replace(String(n),`<strong>${n}</strong>`)}</p>`:''}</header>
 <section class="card"><form id="registration" method="post" action="/api/register-ai-agent"${full?' hidden':''}><h2 data-copy="details">${t.details}</h2>
 <div class="field"><label for="name" data-copy="name">${t.name}</label><input id="name" name="name" autocomplete="name" maxlength="80" required></div>
 <div class="field"><label for="phone" data-copy="phone">${t.phone}</label><input id="phone" name="phone" type="tel" autocomplete="tel" maxlength="32" placeholder="${t.phoneHint}" data-hint="phoneHint" required></div>
