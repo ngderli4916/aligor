@@ -53,7 +53,10 @@ test('registration defaults to Chinese, offers English, and stays standalone',as
     assert.match(text,/Tuesday, 8 December 2026/);
     assert.match(text,/<option value="2026-12-15" data-copy="closedDate" disabled>Tuesday, 15 December 2026 — Not open yet<\/option>/);
     assert.match(text,/12PM - 4PM/);
-    assert.match(text,/Taman Impian Emas/);
+    for (const page of [zh, text]) {
+      assert.match(page, /data-copy="locationLabel">[^<]+<\/dt><dd>Johor Bahru<\/dd>/);
+      assert.doesNotMatch(page, /Taman Impian Emas/);
+    }
     for(const [key,label] of Object.entries({name:'Name',phone:'Contact Number',company:'Company Name',industry:'Industry'})) {
       assert.match(text,new RegExp(`<label for="${key}"[^>]*>${label}</label><input[^>]+required>`));
     }
