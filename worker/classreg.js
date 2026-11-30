@@ -5,11 +5,14 @@ export const REGIONS = ['JOHOR', 'SELANGOR', 'PENANG'];
 // Class sessions offered on the sign-up page. Each registration stores `region` (KL is stored as SELANGOR) and the
 // chosen `session_code`. Rows saved before session_code existed have it NULL and fall back to the region's first session.
 export const CLASS_SESSIONS = [
+  { code: 'KL-1205', region: 'SELANGOR', city: 'KL', date: '12 月 5 日', day: '星期六', time: '9AM–7PM', place: 'Kuala Lumpur（Cheras）' },
   { code: 'JB-1213', region: 'JOHOR', city: 'JB', date: '12 月 13 日', day: '星期天', time: '9AM–7PM', place: 'Skudai, Johor' },
   { code: 'JB-1227', region: 'JOHOR', city: 'JB', date: '12 月 27 日', day: '星期天', time: '9AM–7PM', place: 'Skudai, Johor' },
+];
+const ARCHIVED_CLASS_SESSIONS = [
   { code: 'KL-1129', region: 'SELANGOR', city: 'KL', date: '11 月 29 日', day: '星期天', time: '9AM–7PM', place: 'Kuala Lumpur（Cheras）' },
 ];
-export const findSession = (region, code) => CLASS_SESSIONS.find(x => x.code === code) || CLASS_SESSIONS.find(x => x.region === region);
+export const findSession = (region, code) => CLASS_SESSIONS.find(x => x.code === code) || ARCHIVED_CLASS_SESSIONS.find(x => x.code === code) || ARCHIVED_CLASS_SESSIONS.find(x => x.region === region) || CLASS_SESSIONS.find(x => x.region === region);
 export const sessionLabel = (region, code) => { const s = findSession(region, code); return s ? `${s.city} · ${s.date}（${s.day}）· ${s.place}` : region; };
 // Server-side source of truth. Amounts are whole RM integers; the browser never supplies them.
 // original/discount/final are the advertised prices. PROMO_ENDS_AT controls only the on-page urgency countdown; pricing stays unchanged after it ends.

@@ -311,7 +311,11 @@ test('21. countdown: no PROMO_ENDS_AT means no countdown and the discount stays'
 
 test('22. registration page shows the class date and place', async () => {
   const page = await (await call(makeEnv(), 'GET', '/classregister', undefined)).text();
-  assert.ok(page.includes('12 月 13 日') && page.includes('星期天 9AM–7PM') && page.includes('Skudai, Johor') && page.includes('KL · 11 月 29 日') && page.includes('Kuala Lumpur（Cheras）') && !page.includes('地点稍后通知') && !page.includes('星期一') && !page.includes('11 月 30 日') && page.includes('12 月 27 日') && page.includes('data-session="JB-1213"') && page.includes('data-session="JB-1227"') && page.includes('data-session="KL-1129"') && !page.includes('11 月 1 日') && !page.includes('10 月 18 日') && !page.includes('第二天或第三天'));
+  assert.deepEqual([...page.matchAll(/data-session="([A-Z]+-\d+)"/g)].map(m => m[1]), ['KL-1205','JB-1213','JB-1227']);
+  assert.match(page, /12 月 5 日（星期六）<\/h3><span class="original">9AM–7PM · Kuala Lumpur（Cheras）/);
+  assert.doesNotMatch(page, /11 月 29 日|KL-1129/);
+  assert.match(page, /12 月 13 日（星期天）/);
+  assert.match(page, /12 月 27 日（星期天）/);
   assert.ok(page.includes('.package.session .tag{font:900 22px/1'), 'JB and KL labels use the larger city style');
 });
 
@@ -362,9 +366,14 @@ test('JB has two dates: the chosen session is saved, shown to Adrian and in the 
   const notice = buildClassNotification(row(env), env);
   assert.ok(notice.includes('场次：JB · 12 月 27 日（星期天）'), notice);
   assert.equal(adminRow(row(env)).session_label, 'JB · 12 月 27 日（星期天）· Skudai, Johor');
-  const kl = await call(env, 'POST', '/api/classregister', base({ phone: '0161234567', region: undefined, session: 'KL-1129' }));
+  const kl = await call(env, 'POST', '/api/classregister', base({ phone: '0161234567', region: undefined, session: 'KL-1205' }));
   assert.equal(kl.status, 201);
   assert.equal(env.DB.raw.prepare('SELECT region, session_code FROM class_registrations WHERE id=2').get().region, 'SELANGOR');
+  const klRow = env.DB.raw.prepare('SELECT * FROM class_registrations WHERE id=2').get();
+  assert.equal(klRow.session_code, 'KL-1205');
+  assert.match(buildClassNotification(klRow,env), /场次：KL · 12 月 5 日（星期六）/);
+  assert.equal(sessionLabel('SELANGOR','KL-1129'), 'KL · 11 月 29 日（星期天）· Kuala Lumpur（Cheras）');
+  assert.equal((await call(env,'POST','/api/classregister',base({phone:'0168888888',session:'KL-1129'}))).status,400);
   assert.equal((await call(env, 'POST', '/api/classregister', base({ phone: '0169999999', session: 'JB-0101' }))).status, 400);
 });
 
