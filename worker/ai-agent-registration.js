@@ -1,11 +1,11 @@
 import { cleanText, normalizePhone } from './lib.js';
-import { AI_AGENT_CURRENT_BATCH } from './notify.js';
+import { AI_AGENT_CURRENT_BATCH, AI_AGENT_SCHEDULE } from './notify.js';
 
 
 const SOURCE = 'ai-agent-registration';
 const COURSE = 'AI Agent Course';
 const CAPACITY = 20;
-const OPEN_DATE = '2026-12-08';
+const {date: OPEN_DATE, time: OPEN_TIME} = AI_AGENT_SCHEDULE[AI_AGENT_CURRENT_BATCH];
 const CLOSED_DATE = '2026-12-15';
 const ACTIVE_SCOPE = "batch=? AND source=? AND status!='cancelled'";
 const FULL_COPY = {
@@ -111,7 +111,7 @@ footer.workshop-tools{margin-top:40px;background:#140A05;position:relative;overf
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body><nav class="language" aria-label="Language / 语言"><button type="button" lang="zh-Hans" data-language="zh" aria-pressed="${initial==='zh'}">华语</button><button type="button" lang="en" data-language="en" aria-pressed="${initial==='en'}">English</button></nav>
 <main><header><div class="workshop-brand"><img src="/assets/brand/mayan-mark-white.svg" alt="" width="26" height="22">Mayan Labs</div><p class="eyebrow" data-copy="eyebrow">${t.eyebrow}</p><h1><em data-copy="theme">${t.theme}</em></h1><p class="workshop-free" data-copy="free">${t.free}</p><p class="intro" data-copy="intro">${t.intro}</p>
-<dl class="class-details"><div><dt><label for="session-date" data-copy="dateLabel">${t.dateLabel}</label></dt><dd><select id="session-date" name="session_date" form="registration" required><option value="${OPEN_DATE}" data-copy="date" selected>${t.date}</option><option value="${CLOSED_DATE}" data-copy="closedDate" disabled>${t.closedDate}</option></select></dd></div><div><dt data-copy="timeLabel">${t.timeLabel}</dt><dd>12PM - 4PM</dd></div><div><dt data-copy="locationLabel">${t.locationLabel}</dt><dd>Johor Bahru</dd></div></dl>${n?`<p class="headcount" data-count="${n}">${countText.replace(String(n),`<strong>${n}</strong>`)}</p>`:''}</header>
+<dl class="class-details"><div><dt><label for="session-date" data-copy="dateLabel">${t.dateLabel}</label></dt><dd><select id="session-date" name="session_date" form="registration" required><option value="${OPEN_DATE}" data-copy="date" selected>${t.date}</option><option value="${CLOSED_DATE}" data-copy="closedDate" disabled>${t.closedDate}</option></select></dd></div><div><dt data-copy="timeLabel">${t.timeLabel}</dt><dd>${OPEN_TIME}</dd></div><div><dt data-copy="locationLabel">${t.locationLabel}</dt><dd>Johor Bahru</dd></div></dl>${n?`<p class="headcount" data-count="${n}">${countText.replace(String(n),`<strong>${n}</strong>`)}</p>`:''}</header>
 <section class="card"><form id="registration" method="post" action="/api/register-ai-agent"${full?' hidden':''}><h2 data-copy="details">${t.details}</h2>
 <div class="field"><label for="name" data-copy="name">${t.name}</label><input id="name" name="name" autocomplete="name" maxlength="80" required></div>
 <div class="field"><label for="phone" data-copy="phone">${t.phone}</label><input id="phone" name="phone" type="tel" autocomplete="tel" maxlength="32" placeholder="${t.phoneHint}" data-hint="phoneHint" required></div>

@@ -2,6 +2,10 @@ import { htmlEscape } from './lib.js';
 
 export const AI_AGENT_BATCH = 'AI-AGENT-REGISTRATION'; // November 26 archive and check-in
 export const AI_AGENT_CURRENT_BATCH = 'AI-AGENT-REGISTRATION-20261208';
+export const AI_AGENT_SCHEDULE = Object.freeze({
+  [AI_AGENT_BATCH]: Object.freeze({date:'2026-11-26', time:'12PM - 4PM'}),
+  [AI_AGENT_CURRENT_BATCH]: Object.freeze({date:'2026-12-08', time:'12PM - 4PM'}),
+});
 export const isAiAgentBatch = batch => batch === AI_AGENT_BATCH || batch === AI_AGENT_CURRENT_BATCH;
 
 const GROUP_URL_PATTERN = /^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9_-]+(\?\S*)?$/;
@@ -50,6 +54,7 @@ export function buildLeadNotification(lead, env, { resubmitted = false, registra
     '🔔 新报名｜AI Agent Course',
     Number.isSafeInteger(registrationCount) && registrationCount >= 0 ? `目前已有 ${registrationCount} 人报名` : '目前报名人数：暂未取得',
     `报名ID：#${leadCode(lead.id)}`, `批次：${lead.batch}`,
+    `上课时间：${AI_AGENT_SCHEDULE[lead.batch].date} ${AI_AGENT_SCHEDULE[lead.batch].time}（马来西亚时间）`,
     `姓名：${htmlEscape(lead.name)}`, `联系号码：${htmlEscape(lead.phone_e164)}`,
     `公司：${htmlEscape(lead.company)}`, `行业：${htmlEscape(lead.industry)}`,
     `报名时间：${htmlEscape(formatMalaysiaTime(lead.created_at))}`,
