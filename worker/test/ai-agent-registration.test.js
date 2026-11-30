@@ -37,7 +37,8 @@ test('registration defaults to Chinese, offers English, and stays standalone',as
   assert.match(zh,/12 月 8 日（星期二）/);
   assert.match(zh,/<select id="session-date" name="session_date" form="registration" required>/);
   assert.match(zh,/<option value="2026-12-08" data-copy="date" selected>/);
-  assert.match(zh,/<option value="2026-12-15" data-copy="closedDate" disabled>2026 年 12 月 15 日（星期二）— 暂未开放<\/option>/);
+  assert.equal(zh.match(/<option\b/g)?.length, 1);
+  assert.doesNotMatch(zh, /2026-12-15|closedDate/);
   assert.match(zh,/<button[^>]*>华语<\/button>/);
   assert.match(zh,/<button[^>]*>English<\/button>/);
   for (const label of ['姓名','联系电话','公司名称','行业','提交报名']) assert.ok(zh.includes(label));
@@ -51,7 +52,8 @@ test('registration defaults to Chinese, offers English, and stays standalone',as
     assert.match(text,/data-copy="free">Free<\/p>/);
     assert.match(text,/<footer[^>]*>.*alt=\"ChatGPT\".*alt=\"Codex\".*alt=\"Hermes Agent\".*<\/footer>/);assert.doesNotMatch(text.slice(text.indexOf('<footer')),/mayan-mark|Nous Research/);
     assert.match(text,/Tuesday, 8 December 2026/);
-    assert.match(text,/<option value="2026-12-15" data-copy="closedDate" disabled>Tuesday, 15 December 2026 — Not open yet<\/option>/);
+    assert.equal(text.match(/<option\b/g)?.length, 1);
+    assert.doesNotMatch(text, /2026-12-15|closedDate/);
     assert.match(text,/12PM - 4PM/);
     for (const page of [zh, text]) {
       assert.match(page, /data-copy="locationLabel">[^<]+<\/dt><dd>Johor Bahru<\/dd>/);
