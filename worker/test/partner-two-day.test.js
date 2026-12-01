@@ -77,7 +77,7 @@ test('form has no amount tick and no upload; payment panel has bank details and 
 });
 
 
-test('real insert triggers Telegram and one reference-only event; duplicates and omitted consent do not',async(t)=>{
+test('real insert triggers only one reference-only event; duplicates and omitted consent do not',async(t)=>{
   const config={PARTNER_TWO_DAY_NOTIFICATIONS:'1',PARTNER_TWO_DAY_DEADLINE:'2099-01-01T00:00:00Z',TELEGRAM_BOT_TOKEN:'not-a-bot',TELEGRAM_CHAT_ID:'test-adrian',PARTNER_SIGNUP_WEBHOOK_URL:'https://receiver.invalid/webhook/aligor-partner-registration',PARTNER_SIGNUP_WEBHOOK_SECRET:'local-secret'};
   const {env,inserts}=setup(config);
   const caught=[];
@@ -86,9 +86,9 @@ test('real insert triggers Telegram and one reference-only event; duplicates and
   const run=body=>worker.fetch(new Request(url+api,{method:'POST',headers:{origin:url,'content-type':'application/json'},body:JSON.stringify(body)}),env,ctx);
   assert.equal((await run(payload)).status,422);assert.equal(inserts.length,0);
   const r=await run({...payload,whatsappConsent:true,name:'Test <b>Not HTML</b>'});assert.equal(r.status,200);const a=await r.json();await Promise.all(jobs);
-  assert.equal(caught.length,2);const tg=caught.find(v=>v.target.startsWith('https://api.telegram.org/'));assert.equal(tg.body.chat_id,'test-adrian');assert.match(tg.body.text,/Test &lt;b&gt;Not HTML&lt;\/b&gt;/);assert.match(tg.body.text,/待付款/);assert.ok(tg.body.text.includes(`报名编号：#${a.reference}`));
+  assert.equal(caught.length,1);assert.equal(caught[0].target,'https://receiver.invalid/webhook/aligor-partner-registration');
   assert.deepEqual(caught.find(v=>v.target.startsWith('https://receiver.invalid/')).body,{event:'aligor.two-day-registration.created',reference:a.reference});
-  assert.equal((await run({...payload,phone:'+60 10-000 0148',whatsappConsent:true})).status,409);assert.equal(caught.length,2);
+  assert.equal((await run({...payload,phone:'+60 10-000 0148',whatsappConsent:true})).status,409);assert.equal(caught.length,1);
   const form=renderPartnerTwoDay(partnerTwoDayState(env,BEFORE));assert.match(form,/同意通过 WhatsApp/);assert.doesNotMatch(form,/0175659153|60175659153/);
 });
 

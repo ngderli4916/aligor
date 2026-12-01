@@ -44,7 +44,7 @@ async function route(request, env, ctx) {
     let notice;
     const response = await registerPartnerTwoDay(request,env,Date.now(),row=>{notice=row;});
     if (notice) {
-      const delivery=notifyPartnerTwoDay(env,notice,text=>sendText(env,env.TELEGRAM_CHAT_ID,text));
+      const delivery=notifyPartnerTwoDay(env,notice);
       if (typeof ctx?.waitUntil==='function') ctx.waitUntil(delivery); else await delivery;
     }
     return response;

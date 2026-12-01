@@ -1,4 +1,3 @@
-import { htmlEscape } from './lib.js';
 import { formatMalaysiaTime } from './notify.js';
 import { dispatchPartnerEvent } from './partner-webhook.js';
 import { PARTNER_TWO_DAY_BANK, PARTNER_TWO_DAY_CLASS, PARTNER_TWO_DAY_MAX_SEATS, partnerTwoDayState } from './partner-two-day.js';
@@ -9,22 +8,12 @@ const phonePattern = /^601[0-9]{8,9}$/;
 const response = (status, data) => Response.json(data,{status,headers:{'cache-control':'no-store','x-robots-tag':'noindex','referrer-policy':'no-referrer'}});
 const rm = n => 'RM'+n.toLocaleString('en-MY');
 
-export async function notifyPartnerTwoDay(env,row,sendTelegram) {
-  const telegram = async () => {
-    if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) throw new Error('not configured');
-    const e = htmlEscape;
-    const r = await sendTelegram([
-      `🔔 新报名｜${PARTNER_TWO_DAY_CLASS.title}`, `报名编号：#${e(row.reference)}`, `姓名：${e(row.name)}`,
-      `WhatsApp：+${e(row.phone)}`, `人数：${row.seats} 位`, `应付：${rm(row.amount)}（待付款）`,
-      `报名时间：${e(formatMalaysiaTime(row.createdAt))}`,
-    ].join('\n'));
-    if (!r?.ok || !(await r.json()).ok) throw new Error('not accepted');
-  };
-  const whatsapp = async () => {
+export async function notifyPartnerTwoDay(env,row) {
+  try {
     if (!await dispatchPartnerEvent(env,{event:EVENT,reference:row.reference},row.reference)) throw new Error('not accepted');
-  };
-  const results = await Promise.allSettled([telegram(),whatsapp()]);
-  results.forEach((v,i)=>{if(v.status==='rejected')console.error('two_day_notice_unconfirmed',row.reference,i===0?'telegram':'whatsapp');});
+  } catch {
+    console.error('two_day_notice_unconfirmed',row.reference,'receiver');
+  }
 }
 
 // The trusted receiver reads payment instructions and status from the dedicated course store.

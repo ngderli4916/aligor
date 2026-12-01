@@ -14,7 +14,8 @@ LOOKUP = 'https://aligorvibe.com/api/internal/2days-botsclass/notice'
 EVENT = 'aligor.two-day-registration.created'
 REFERENCE = re.compile(r'2D-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}')
 PHONE = re.compile(r'601[0-9]{8,9}')
-JASON_JID = '60175659153@s.whatsapp.net'
+MAYAN_TELEGRAM_GROUP = '-5485492205'
+MAYAN_BOT_ENV = Path.home() / '.hermes/profiles/mayanlabs/.env'
 ALIGOR_SENDER_JID = '60167871902@s.whatsapp.net'  # Linked to SpiderMan; do not send to the sending account.
 
 
@@ -95,14 +96,34 @@ def deliver_one(db, reference, channel, to, message, send, verify):
     return 200
 
 
-def deliver(reference, secret, state=STATE, load=lookup, send=send_wa, verify=verify_wa):
+def send_mayan_telegram(to, message):
+    if to != MAYAN_TELEGRAM_GROUP:
+        return None
+    token = next((line.split('=', 1)[1].strip().strip(chr(34) + chr(39))
+                  for line in MAYAN_BOT_ENV.read_text().splitlines()
+                  if line.startswith('TELEGRAM_BOT_TOKEN=')), '')
+    if not re.fullmatch(r'[0-9]+:[A-Za-z0-9_-]+', token):
+        return None
+    req = urllib.request.Request(f'https://api.telegram.org/bot{token}/sendMessage',
+        data=json.dumps({'chat_id':to, 'text':message}).encode(),
+        headers={'Content-Type':'application/json'}, method='POST')
+    with urllib.request.build_opener(NoRedirect()).open(req, timeout=8) as response:
+        result=json.loads(response.read(32769))
+    msg=result.get('result') or {}
+    mid=msg.get('message_id')
+    if result.get('ok') is True and type(mid) is int and mid > 0 and str(msg.get('chat',{}).get('id'))==to and msg.get('text')==message:
+        return str(mid)
+    return None
+
+
+def deliver(reference, secret, state=STATE, load=lookup, send=send_wa, verify=verify_wa, send_group=send_mayan_telegram):
     if not REFERENCE.fullmatch(reference) or not secret:
         return 400
     config=state/'scope.json'
     if not config.is_file():
         return 503
     scope=json.loads(config.read_text())
-    if scope.get('partner')!=JASON_JID or scope.get('sender')!='spiderman':
+    if scope.get('telegramGroup')!=MAYAN_TELEGRAM_GROUP or scope.get('sender')!='spiderman':
         return 503
     floor=datetime.fromisoformat(scope['notBefore'].replace('Z','+00:00'))
     if floor.tzinfo is None:
@@ -116,17 +137,15 @@ def deliver(reference, secret, state=STATE, load=lookup, send=send_wa, verify=ve
         try:
             customer=row['phone']+'@s.whatsapp.net'
             if customer==ALIGOR_SENDER_JID:
-                # Do not resend old ambiguous attempts; the customer still gets the payment panel on the page.
                 digest=hashlib.sha256((customer+'\0'+row['customer']).encode()).hexdigest()
                 with db:
                     db.execute("INSERT OR IGNORE INTO sends VALUES (?,'customer','skipped_self',NULL,?)",(reference,digest))
                 customer_status=200
-            elif customer==JASON_JID:
-                # Do not deliver two messages to a reserved partner number.
-                customer_status=409
             else:
                 customer_status=deliver_one(db,reference,'customer',customer,row['customer'],send,verify)
-            partner_status=deliver_one(db,reference,'partner',JASON_JID,row['partner'],send,verify)
+            # The authenticated Bot API returns the exact destination, text and message ID.
+            # A lost response is uncertain and is never retried by deliver_one.
+            group_status=deliver_one(db,reference,'mayan_telegram',MAYAN_TELEGRAM_GROUP,row['partner'],send_group,lambda *_:True)
         finally:
             db.close()
-    return 503 if 503 in (customer_status,partner_status) else 409 if 409 in (customer_status,partner_status) else 200
+    return 503 if 503 in (customer_status,group_status) else 409 if 409 in (customer_status,group_status) else 200
