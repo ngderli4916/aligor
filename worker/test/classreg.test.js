@@ -312,7 +312,10 @@ test('21. countdown: no PROMO_ENDS_AT means no countdown and the discount stays'
 test('22. registration page shows the class date and place', async () => {
   const page = await (await call(makeEnv(), 'GET', '/classregister', undefined)).text();
   assert.deepEqual([...page.matchAll(/data-session="([A-Z]+-\d+)"/g)].map(m => m[1]), ['KL-1205','JB-1213','JB-1227']);
-  assert.match(page, /12 月 5 日（星期六）<\/h3><span class="original">9AM–7PM · Kuala Lumpur（Cheras）/);
+  assert.match(page, /12 月 5 日（星期六）<\/h3><span class="original">9AM–7PM · Cosmic Dao Mastery（Seri Kembangan）/);
+  assert.doesNotMatch(page, /Cheras/);
+  assert.deepEqual([...page.matchAll(/data-venue-for="([A-Z]+-\d+)"/g)].map(m => m[1]), ['KL-1205']);
+  for (const text of ['41-3, Jalan BS 4/1, Taman Bukit Serdang, 43300 Seri Kembangan, Selangor.', '余记粥品楼梯旁上楼，Just Beauty 楼上', 'https://maps.app.goo.gl/RkgM3fZcGcESm3fX9', 'https://waze.com/ul/hw2834mb0s']) assert.ok(page.includes(text));
   assert.doesNotMatch(page, /11 月 29 日|KL-1129/);
   assert.match(page, /12 月 13 日（星期天）/);
   assert.match(page, /12 月 27 日（星期天）/);
