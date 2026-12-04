@@ -71,6 +71,7 @@ export function buildLeadNotification(lead, env, { resubmitted = false, registra
     `所在地点：${e(orEmpty(lead.location))}`,
     `从哪里知道：${e(orEmpty(lead.heard_from))}${lead.referrer_name ? `（介绍人：${e(lead.referrer_name)}）` : ''}`,
     `公司：${e(orEmpty(lead.company))}`,
+    `职位：${e(orEmpty(lead.job_role))}`,
     `行业：${e(orEmpty(lead.industry))}`,
     `用过AI Agent：${e(orEmpty(lead.used_ai_agent))}`,
     `目前使用的AI工具：${e(orEmpty(tools))}`,

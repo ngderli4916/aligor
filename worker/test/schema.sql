@@ -8,6 +8,7 @@ CREATE TABLE IF NOT EXISTS leads (
   batch TEXT NOT NULL,
   course TEXT NOT NULL DEFAULT 'AI Personal Assistant Preview',
   company TEXT NOT NULL DEFAULT '',
+  job_role TEXT NOT NULL DEFAULT '',
   industry TEXT NOT NULL DEFAULT '',
   used_ai_agent TEXT NOT NULL DEFAULT '',
   ai_tools TEXT NOT NULL DEFAULT '',

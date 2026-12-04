@@ -63,7 +63,7 @@ const settle = ctx => Promise.all(ctx.promises);
 const payload = (extra = {}) => ({
   name: 'Siti Aminah', phone: '012-345 6789', batch: 'PREVIEW-1202', course: COURSE_1,
   used_ai_agent: '有，曾经试过', ai_tools: ['ChatGPT', 'Claude'], ai_tools_other: 'Gemini',
-  company: 'Aminah Bakery', industry: '餐饮', location: 'Selangor', heard_from: '朋友介绍', referrer_name: 'Ali', goal: '想自动回复顾客', consent: true, ...extra,
+  company: 'Aminah Bakery', job_role: '老板／创办人', industry: '餐饮', location: 'Selangor', heard_from: '朋友介绍', referrer_name: 'Ali', goal: '想自动回复顾客', consent: true, ...extra,
 });
 async function submit(env, ctx, data) {
   return worker.fetch(new Request('https://aligor.aligor.workers.dev/api/leads', {
@@ -119,6 +119,7 @@ test('4. Telegram payload is the compact message with the unmasked number', asyn
     '所在地点：Selangor',
     '从哪里知道：朋友介绍（介绍人：Ali）',
     '公司：Aminah Bakery',
+    '职位：老板／创办人',
     '行业：餐饮',
     '用过AI Agent：有，曾经试过',
     '目前使用的AI工具：ChatGPT, Claude、Gemini',
@@ -330,4 +331,63 @@ test('heard_from: six sources offered; referrer name only kept for 朋友介绍 
   // unknown source refused; missing accepted (older callers)
   assert.equal((await submit(env, ctx, payload({ phone: '0155555555', heard_from: 'Radio' }))).status, 400);
   assert.equal((await submit(env, ctx, payload({ phone: '0166666666' }))).status, 201);
+});
+
+test('company is required: the form marks it required and an empty company is rejected with nothing saved', async () => {
+  const env = makeEnv(), ctx = makeCtx();
+  const page = await (await worker.fetch(new Request('https://aligor.aligor.workers.dev/register'), env, ctx)).text();
+  assert.match(page, /公司名称<input name="company" required/);
+  assert.ok(!page.includes('公司名称（选填）'));
+  for (const company of ['', '   ']) {
+    const res = await submit(env, ctx, payload({ company }));
+    assert.equal(res.status, 400);
+    assert.equal((await res.json()).error, '请填写公司名称');
+  }
+  const { company, ...noCompany } = payload();
+  assert.equal((await submit(env, ctx, noCompany)).status, 400);
+  await settle(ctx);
+  assert.equal(rows(env, 'SELECT * FROM leads').length, 0);
+  assert.equal(telegramCalls.length, 0);
+});
+
+test('job_role: six choices offered and required; saved, 其他 needs text, shown in Telegram, admin list and CSV', async () => {
+  const env = makeEnv(), ctx = makeCtx();
+  const page = await (await worker.fetch(new Request('https://aligor.aligor.workers.dev/register'), env, ctx)).text();
+  assert.ok(page.includes('你在公司的职位是？'));
+  assert.deepEqual([...page.matchAll(/name="job_role" value="([^"]*)"/g)].map(m => m[1]), ['老板／创办人', '合伙人／股东', '经理／主管', '员工', '自雇／个人工作室', '其他（请填写）']);
+  assert.match(page, /name="job_role" value="老板／创办人" required/);
+  assert.ok(page.includes('name="job_role_other"'));
+  // missing, unknown, and 其他 without text are refused
+  for (const extra of [{ job_role: '' }, { job_role: 'CEO' }, { job_role: '其他（请填写）', job_role_other: ' ' }]) {
+    const res = await submit(env, ctx, payload(extra));
+    assert.equal(res.status, 400, JSON.stringify(extra));
+  }
+  assert.equal(rows(env, 'SELECT * FROM leads').length, 0);
+  assert.equal((await submit(env, ctx, payload({ phone: '0111110001', job_role: '经理／主管' }))).status, 201);
+  assert.equal((await submit(env, ctx, payload({ phone: '0111110002', job_role: '其他（请填写）', job_role_other: '财务' }))).status, 201);
+  await settle(ctx);
+  assert.deepEqual(rows(env, 'SELECT job_role FROM leads ORDER BY id').map(r => r.job_role), ['经理／主管', '其他：财务']);
+  assert.ok(telegramCalls[0].body.text.includes('职位：经理／主管'));
+
+  const login = await worker.fetch(new Request('https://aligor.aligor.workers.dev/api/admin/login', { method: 'POST', body: new URLSearchParams({ password: 'test-admin-pass' }) }), env, makeCtx());
+  const cookie = login.headers.get('set-cookie').split(';')[0];
+  const list = await (await worker.fetch(new Request('https://aligor.aligor.workers.dev/api/admin/leads', { headers: { cookie } }), env, makeCtx())).json();
+  assert.deepEqual(list.leads.map(x => x.job_role).sort(), ['其他：财务', '经理／主管'].sort());
+  const csv = (await (await worker.fetch(new Request('https://aligor.aligor.workers.dev/api/admin/export.csv', { headers: { cookie } }), env, makeCtx())).text()).replace(/^﻿/, '');
+  const [header, ...lines] = csv.split('\n');
+  const col = header.split(',').indexOf('job_role');
+  assert.ok(col > header.split(',').indexOf('company'));
+  assert.deepEqual(lines.map(line => line.split(',')[col]).sort(), ['其他：财务', '经理／主管'].sort());
+});
+
+test('job_role column is added on first use to a database without it, and old rows are kept untouched', async () => {
+  const env = makeEnv(), ctx = makeCtx();
+  // simulate the production table before the migration
+  env.DB.raw.exec('ALTER TABLE leads DROP COLUMN job_role');
+  const t = new Date().toISOString();
+  env.DB.raw.prepare("INSERT INTO leads(public_id,name,phone_e164,batch,course,company,created_at,updated_at) VALUES('OLD1','Old','60199999999','PREVIEW-1202',?,'Old Co',?,?)").run(COURSE_1, t, t);
+  assert.equal((await submit(env, ctx, payload({ job_role: '员工' }))).status, 201); await settle(ctx);
+  const all = rows(env, 'SELECT public_id,name,company,job_role FROM leads ORDER BY id');
+  assert.deepEqual({ ...all[0] }, { public_id: 'OLD1', name: 'Old', company: 'Old Co', job_role: '' });
+  assert.equal(all[1].job_role, '员工');
 });

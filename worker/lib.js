@@ -41,4 +41,7 @@ export function parseBotCommand(text) {
 // The 13 Malaysian states (English), offered as the "location" choice on /register.
 export const HEARD_FROM_OPTIONS = ["小红书", "Facebook", "Instagram", "TikTok", "Google", "朋友介绍"];
 export const REFERRAL_OPTION = "朋友介绍";
+// Required single choice on /register: "你在公司的职位是？". "其他（请填写）" opens a short text box; stored as "其他：<text>".
+export const JOB_ROLE_OPTIONS = ["老板／创办人", "合伙人／股东", "经理／主管", "员工", "自雇／个人工作室", "其他（请填写）"];
+export const JOB_ROLE_OTHER = "其他（请填写）";
 export const MALAYSIA_STATES = ["Johor", "Kedah", "Kelantan", "Malacca", "Negeri Sembilan", "Pahang", "Penang", "Perak", "Perlis", "Sabah", "Sarawak", "Selangor", "Terengganu"];

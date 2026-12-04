@@ -1,7 +1,7 @@
 import { ONLINE_PATH, ONLINE_API, onlineClassPage, verifyOnlineClass, onlineClassCsv } from './online-class.js';
 import { notifyPartnerTwoDay, partnerTwoDayNoticeLookup } from './partner-two-day-notify.js';
 import { partnerTwoDayPage, reservePartnerTwoDay, registerPartnerTwoDay } from './partner-two-day.js';
-import { STATUSES, normalizePhone, cleanText, waUrl, csvEscape, htmlEscape, parseBotCommand, MALAYSIA_STATES, HEARD_FROM_OPTIONS, REFERRAL_OPTION } from './lib.js';
+import { STATUSES, normalizePhone, cleanText, waUrl, csvEscape, htmlEscape, parseBotCommand, MALAYSIA_STATES, HEARD_FROM_OPTIONS, REFERRAL_OPTION, JOB_ROLE_OPTIONS, JOB_ROLE_OTHER } from './lib.js';
 import { recordView, getStats } from './analytics.js';
 import { AI_AGENT_BATCH, AI_AGENT_CURRENT_BATCH, isAiAgentBatch, buildCustomerMessage, buildLeadNotification, leadCode, parseLeadCode, redactSecrets } from './notify.js';
 import { CHECKIN_PATH, CHECKIN_API, workshopCheckin, workshopCheckinPage } from './workshop-checkin.js';
@@ -174,8 +174,8 @@ async function bodyData(request) {
 }
 
 // `leads` was created outside the code, so add the extra sign-up columns the first time they are needed (additive, idempotent).
-// If that fails, sign-ups still work and simply do not store location / where they heard about us.
-const LEAD_EXTRA_COLUMNS=['location','heard_from','referrer_name'];
+// If that fails, sign-ups still work and simply do not store location / where they heard about us / job role.
+const LEAD_EXTRA_COLUMNS=['location','heard_from','referrer_name','job_role'];
 const leadExtrasReady=new WeakSet();
 async function ensureLeadExtras(env) {
   if (leadExtrasReady.has(env.DB)) return true;
@@ -202,6 +202,12 @@ async function createLead(request,env,ctx) {
   const timestamp=now(), publicId=crypto.randomUUID().slice(0,8).toUpperCase();
   const tools=Array.isArray(data.ai_tools)?data.ai_tools:[data.ai_tools].filter(Boolean);
   const values={company:cleanText(data.company,100),industry:cleanText(data.industry,80),usedAiAgent:cleanText(data.used_ai_agent,40),aiTools:tools.map(x=>cleanText(x,50)).filter(Boolean).slice(0,12).join(', '),aiToolsOther:cleanText(data.ai_tools_other,100),goal:cleanText(data.goal,800),source:cleanText(adSource(data)||data.source||'aligor',80)};
+  if(!values.company) return json({error:'请填写公司名称'},400);
+  // Job role is a required single choice; "其他（请填写）" must come with a short description and is stored as "其他：<text>".
+  const roleChoice=cleanText(data.job_role,40);
+  if(!JOB_ROLE_OPTIONS.includes(roleChoice)) return json({error:'请选择你在公司的职位'},400);
+  let jobRole=roleChoice;
+  if(roleChoice===JOB_ROLE_OTHER){ const other=cleanText(data.job_role_other,40); if(!other) return json({error:'请填写你在公司的职位'},400); jobRole=`其他：${other}`; }
   if(!values.usedAiAgent) return json({error:'请选择是否使用过 AI Agent'},400);
   // Location is chosen from the 13 states on the form; the server accepts a missing value (older callers) but never an unknown one.
   const location=cleanText(data.location,40);
@@ -213,9 +219,9 @@ async function createLead(request,env,ctx) {
   const existing=await env.DB.prepare('SELECT id FROM leads WHERE phone_e164=? AND batch=?').bind(phone,batch).first();
   const baseCols='public_id,name,phone_e164,batch,course,company,industry,used_ai_agent,ai_tools,ai_tools_other,goal,source';
   const baseVals=[publicId,name,phone,batch,course,values.company,values.industry,values.usedAiAgent,values.aiTools,values.aiToolsOther,values.goal,values.source];
-  await env.DB.prepare(`INSERT INTO leads(${baseCols}${hasLocation?',location,heard_from,referrer_name':''},status,consent_whatsapp,consent_at,created_at,updated_at)
-    VALUES(?,?,?,?,?,?,?,?,?,?,?,?${hasLocation?',?,?,?':''},'new',1,?,?,?) ON CONFLICT(phone_e164,batch) DO UPDATE SET name=excluded.name,course=excluded.course,company=excluded.company,industry=excluded.industry,${hasLocation?"location=CASE WHEN excluded.location='' THEN leads.location ELSE excluded.location END,heard_from=CASE WHEN excluded.heard_from='' THEN leads.heard_from ELSE excluded.heard_from END,referrer_name=CASE WHEN excluded.heard_from='' THEN leads.referrer_name ELSE excluded.referrer_name END,":''}used_ai_agent=excluded.used_ai_agent,ai_tools=excluded.ai_tools,ai_tools_other=excluded.ai_tools_other,goal=excluded.goal,source=CASE WHEN excluded.source='aligor' THEN leads.source ELSE excluded.source END,consent_whatsapp=1,consent_at=excluded.consent_at,updated_at=excluded.updated_at`)
-    .bind(...baseVals,...(hasLocation?[location,heardFrom,referrerName]:[]),timestamp,timestamp,timestamp).run();
+  await env.DB.prepare(`INSERT INTO leads(${baseCols}${hasLocation?',location,heard_from,referrer_name,job_role':''},status,consent_whatsapp,consent_at,created_at,updated_at)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?${hasLocation?',?,?,?,?':''},'new',1,?,?,?) ON CONFLICT(phone_e164,batch) DO UPDATE SET name=excluded.name,course=excluded.course,company=excluded.company,industry=excluded.industry,${hasLocation?"location=CASE WHEN excluded.location='' THEN leads.location ELSE excluded.location END,heard_from=CASE WHEN excluded.heard_from='' THEN leads.heard_from ELSE excluded.heard_from END,referrer_name=CASE WHEN excluded.heard_from='' THEN leads.referrer_name ELSE excluded.referrer_name END,job_role=CASE WHEN excluded.job_role='' THEN leads.job_role ELSE excluded.job_role END,":''}used_ai_agent=excluded.used_ai_agent,ai_tools=excluded.ai_tools,ai_tools_other=excluded.ai_tools_other,goal=excluded.goal,source=CASE WHEN excluded.source='aligor' THEN leads.source ELSE excluded.source END,consent_whatsapp=1,consent_at=excluded.consent_at,updated_at=excluded.updated_at`)
+    .bind(...baseVals,...(hasLocation?[location,heardFrom,referrerName,jobRole]:[]),timestamp,timestamp,timestamp).run();
   const lead=await env.DB.prepare('SELECT * FROM leads WHERE phone_e164=? AND batch=?').bind(phone,batch).first();
   await addEvent(env,lead.id,existing?'resubmitted':'submitted','customer',`source=${values.source}`);
   const notification=notifyNewLead(env,lead,{resubmitted:Boolean(existing)});
@@ -276,7 +282,7 @@ async function updateLead(id,data,env,actor) {
 
 async function exportCsv(env) {
   const rows=(await env.DB.prepare('SELECT * FROM leads ORDER BY created_at DESC').all()).results;
-  const cols=['code','id','public_id','name','phone_e164','batch','course','location','heard_from','referrer_name','company','industry','used_ai_agent','ai_tools','ai_tools_other','goal','source','status','consent_at','notes','created_at','updated_at'];
+  const cols=['code','id','public_id','name','phone_e164','batch','course','location','heard_from','referrer_name','company','job_role','industry','used_ai_agent','ai_tools','ai_tools_other','goal','source','status','consent_at','notes','created_at','updated_at'];
   const body='\ufeff'+[cols.join(','),...rows.map(r=>({...r,code:leadCode(r.id)})).map(r=>cols.map(c=>csvEscape(r[c])).join(','))].join('\n');
   return new Response(body,{headers:{'content-type':'text/csv; charset=utf-8','content-disposition':'attachment; filename="aligor-leads.csv"'}});
 }

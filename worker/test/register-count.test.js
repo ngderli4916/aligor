@@ -77,7 +77,7 @@ test('5. a new registration raises the number shown', async () => {
   const env = makeEnv();
   const submit = phone => worker.fetch(new Request('https://aligor.aligor.workers.dev/api/leads', {
     method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ name: 'Ali Ahmad', phone, batch: 'PREVIEW-1202', course: '免费 AI Preview · 12 月 2 日（星期三）8 PM – 9:30 PM', used_ai_agent: '完全没用过', consent: true }),
+    body: JSON.stringify({ name: 'Ali Ahmad', phone, batch: 'PREVIEW-1202', course: '免费 AI Preview · 12 月 2 日（星期三）8 PM – 9:30 PM', used_ai_agent: '完全没用过', company: 'Test Sdn Bhd', job_role: '老板／创办人', consent: true }),
   }), env, makeCtx());
   assert.equal((await submit('0123456781')).status, 201);
   assert.ok((await page(env)).html.includes('已有 <b>1</b> 人报名'));
@@ -126,7 +126,7 @@ test('10. the API rejects a direct registration for the completed Nov 11 session
   const env = makeEnv();
   const res = await worker.fetch(new Request('https://aligor.aligor.workers.dev/api/leads', {
     method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ name: 'Late Student', phone: '0123456781', batch: 'PREVIEW-1111', course: '免费 AI Preview · 11 月 11 日（星期三）8 PM – 9:30 PM', used_ai_agent: '完全没用过', consent: true }),
+    body: JSON.stringify({ name: 'Late Student', phone: '0123456781', batch: 'PREVIEW-1111', course: '免费 AI Preview · 11 月 11 日（星期三）8 PM – 9:30 PM', used_ai_agent: '完全没用过', company: 'Test Sdn Bhd', job_role: '老板／创办人', consent: true }),
   }), env, makeCtx());
   assert.equal(res.status, 400);
   assert.match((await res.json()).error, /已经结束/);
@@ -137,7 +137,7 @@ test('11. the API rejects a direct registration for the completed Nov 4 session'
   const env = makeEnv();
   const res = await worker.fetch(new Request('https://aligor.aligor.workers.dev/api/leads', {
     method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ name: 'Late Student', phone: '0123456781', batch: 'PREVIEW-1104', course: '免费 AI Preview · 11 月 4 日（星期三）8 PM – 9:30 PM', used_ai_agent: '完全没用过', consent: true }),
+    body: JSON.stringify({ name: 'Late Student', phone: '0123456781', batch: 'PREVIEW-1104', course: '免费 AI Preview · 11 月 4 日（星期三）8 PM – 9:30 PM', used_ai_agent: '完全没用过', company: 'Test Sdn Bhd', job_role: '老板／创办人', consent: true }),
   }), env, makeCtx());
   assert.equal(res.status, 400);
   assert.match((await res.json()).error, /已经结束/);
