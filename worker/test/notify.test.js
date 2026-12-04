@@ -7,8 +7,8 @@ import fs from 'node:fs';
 import worker from '../index.js';
 import { buildLeadNotification, buildCustomerMessage, formatMalaysiaTime, groupLinkState, leadCode, parseLeadCode } from '../notify.js';
 
-const COURSE_1 = '免费 AI Preview · 12 月 2 日（星期三）8 PM – 9:30 PM';
-const COURSE_2 = '免费 AI Preview · 12 月 2 日（星期三）8 PM – 9:30 PM';
+const COURSE_1 = '免费 AI Preview · 12 月 8 日（星期二）8 PM – 9:30 PM';
+const COURSE_2 = '免费 AI Preview · 12 月 8 日（星期二）8 PM – 9:30 PM';
 const GROUP = 'https://chat.whatsapp.com/TESTGROUP123?s=cl&p=i';
 const realFetch = globalThis.fetch;
 let telegramCalls;
@@ -61,7 +61,7 @@ const makeCtx = () => ({ promises: [], waitUntil(p) { this.promises.push(p); } }
 const settle = ctx => Promise.all(ctx.promises);
 
 const payload = (extra = {}) => ({
-  name: 'Siti Aminah', phone: '012-345 6789', batch: 'PREVIEW-1202', course: COURSE_1,
+  name: 'Siti Aminah', phone: '012-345 6789', batch: 'PREVIEW-1208', course: COURSE_1,
   used_ai_agent: '有，曾经试过', ai_tools: ['ChatGPT', 'Claude'], ai_tools_other: 'Gemini',
   company: 'Aminah Bakery', job_role: '老板／创办人', industry: '餐饮', location: 'Selangor', heard_from: '朋友介绍', referrer_name: 'Ali', goal: '想自动回复顾客', consent: true, ...extra,
 });
@@ -115,7 +115,7 @@ test('4. Telegram payload is the compact message with the unmasked number', asyn
     '姓名：Siti Aminah',
     'WhatsApp：60123456789',
     `课程／场次：${COURSE_1}`,
-    '批次：PREVIEW-1202',
+    '批次：PREVIEW-1208',
     '所在地点：Selangor',
     '从哪里知道：朋友介绍（介绍人：Ali）',
     '公司：Aminah Bakery',
@@ -385,7 +385,7 @@ test('job_role column is added on first use to a database without it, and old ro
   // simulate the production table before the migration
   env.DB.raw.exec('ALTER TABLE leads DROP COLUMN job_role');
   const t = new Date().toISOString();
-  env.DB.raw.prepare("INSERT INTO leads(public_id,name,phone_e164,batch,course,company,created_at,updated_at) VALUES('OLD1','Old','60199999999','PREVIEW-1202',?,'Old Co',?,?)").run(COURSE_1, t, t);
+  env.DB.raw.prepare("INSERT INTO leads(public_id,name,phone_e164,batch,course,company,created_at,updated_at) VALUES('OLD1','Old','60199999999','PREVIEW-1208',?,'Old Co',?,?)").run(COURSE_1, t, t);
   assert.equal((await submit(env, ctx, payload({ job_role: '员工' }))).status, 201); await settle(ctx);
   const all = rows(env, 'SELECT public_id,name,company,job_role FROM leads ORDER BY id');
   assert.deepEqual({ ...all[0] }, { public_id: 'OLD1', name: 'Old', company: 'Old Co', job_role: '' });
