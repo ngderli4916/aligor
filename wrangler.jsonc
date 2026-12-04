@@ -41,7 +41,7 @@
     "ALLOWED_ORIGINS": "https://aligor.aligor.workers.dev",
     "PARTNER_TWO_DAY_OPEN": "1",
     "PARTNER_TWO_DAY_FEE_1": "3000",
-    "PARTNER_TWO_DAY_FEE_2": "3000",
+    "PARTNER_TWO_DAY_FEE_2": "6000",
     "PARTNER_TWO_DAY_PAYMENT_OPEN": "1",
     "PARTNER_TWO_DAY_NOTIFICATIONS": "1"
   }
