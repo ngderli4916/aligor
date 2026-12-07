@@ -660,3 +660,6 @@ kbd{padding:calc(2*var(--u)) calc(10*var(--u));border:1px solid var(--line);bord
 .yt-box.is-playing .yt-poster,.yt-box.is-playing .yt-play{display:none}
 .yt-frame[hidden]{display:none}
 .yt-frame{object-fit:contain;background:#000}.yt-box:not(.is-playing) .yt-frame{opacity:.55;pointer-events:none}
+
+/* 2026-11-29：四格步骤页（cards-top）——内容从顶部排，logo／标题／清单横向对齐，logo 不浮动 */
+.cards.cards-top .card{justify-content:flex-start;padding-top:calc(30*var(--u))}.cards.cards-top .card>.card-icon,.slide.is-active .cards.cards-top .card>.card-icon{animation:none;margin-top:0}.cards.cards-top .card>*{flex-shrink:0}.cards.cards-top .card h3{margin-bottom:calc(14*var(--u))}
