@@ -71,7 +71,7 @@ test('shareable form shows offer, no bank data before successful save and no gat
   assert.equal((await send({...env,PARTNER_TWO_DAY_DB:{prepare(){throw Error()}}},path+selector)).status,503);
 });
 
-test('single and pair save at RM3000, duplicates rejected, no notices or legacy writes',async(t)=>{
+test('single and pair save at RM3000, duplicates rejected, no legacy writes',async(t)=>{
   t.mock.method(Date,'now',()=>Date.parse(start));
   const {env,db}=fixture(t); env.PARTNER_TWO_DAY_NOTIFICATIONS='1';
   const outbound=t.mock.method(globalThis,'fetch',async()=>assert.fail('no outbound notices'));
@@ -102,4 +102,21 @@ test('legacy page output is byte-identical to the base for active, closed and di
   ]) {
     assert.equal(digest(await partnerTwoDayPage(testEnv,'GET',now).text()),expected);
   }
+});
+
+
+test('January dispatch is reference-only and only after a successful insert',async(t)=>{
+  t.mock.method(Date,'now',()=>Date.parse(start));
+  const {env}=fixture(t);
+  Object.assign(env,{PARTNER_SIGNUP_WEBHOOK_SECRET:'synthetic-key',PARTNER_SIGNUP_WEBHOOK_URL:'https://example.invalid/webhook/aligor-partner-registration'});
+  const calls=[];
+  t.mock.method(globalThis,'fetch',async(url,options)=>{calls.push(JSON.parse(options.body)); return new Response(null,{status:200});});
+  const a=await register(env); assert.equal(a.status,200); const {reference}=await a.json();
+  assert.equal((await register(env)).status,409);
+  assert.deepEqual(calls,[{event:'aligor.two-day-jan06-registration.created',reference}]);
+  const lookup='/api/internal/2days-botsclass/jan06/notice';
+  assert.equal((await send(env,lookup,{reference})).status,401);
+  const e=await send(env,lookup,{reference},{authorization:'Bearer synthetic-key'});
+  assert.equal(e.status,200);const msg=await e.json();assert.deepEqual(Object.keys(msg).sort(),['createdAt','partner','reference']);
+  assert.match(msg.partner,/2027 年 1 月 6–7 日/);assert.ok(msg.partner.includes('#'+reference.replace('-','')));assert.doesNotMatch(msg.partner,/0100000148|Synthetic|37900006808/);
 });

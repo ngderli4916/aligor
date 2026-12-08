@@ -3,14 +3,16 @@ import { dispatchPartnerEvent } from './partner-webhook.js';
 import { PARTNER_TWO_DAY_BANK, PARTNER_TWO_DAY_CLASS, PARTNER_TWO_DAY_MAX_SEATS, partnerTwoDayState } from './partner-two-day.js';
 
 const EVENT = 'aligor.two-day-registration.created';
+const JAN06_EVENT = 'aligor.two-day-jan06-registration.created';
+const jan06Pattern = /^J6-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/;
 const referencePattern = /^2D-[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{6}$/;
 const phonePattern = /^601[0-9]{8,9}$/;
 const response = (status, data) => Response.json(data,{status,headers:{'cache-control':'no-store','x-robots-tag':'noindex','referrer-policy':'no-referrer'}});
 const rm = n => 'RM'+n.toLocaleString('en-MY');
 
-export async function notifyPartnerTwoDay(env,row) {
+export async function notifyPartnerTwoDay(env,row,jan06=false) {
   try {
-    if (!await dispatchPartnerEvent(env,{event:EVENT,reference:row.reference},row.reference)) throw new Error('not accepted');
+    if (!await dispatchPartnerEvent(env,{event:jan06?JAN06_EVENT:EVENT,reference:row.reference},row.reference)) throw new Error('not accepted');
   } catch {
     console.error('two_day_notice_unconfirmed',row.reference,'receiver');
   }
@@ -18,10 +20,10 @@ export async function notifyPartnerTwoDay(env,row) {
 
 // The trusted receiver reads payment instructions and status from the dedicated course store.
 // D1 is not accessed without the server-to-server bearer; clients cannot override routing or templates.
-export async function partnerTwoDayNoticeLookup(request,env) {
+export async function partnerTwoDayNoticeLookup(request,env,jan06=false) {
   const secret = env.PARTNER_SIGNUP_WEBHOOK_SECRET;
   const state = partnerTwoDayState(env);
-  if (!state.whatsappNotices || !state.open || !secret) return response(404,{ok:false});
+  if (!secret || (jan06 ? !env.PARTNER_TWO_DAY_DB : !state.whatsappNotices || !state.open)) return response(404,{ok:false});
   const header = request.headers.get('authorization') || '';
   const expected = `Bearer ${secret}`;
   let same = header.length===expected.length ? 0 : 1;
@@ -36,7 +38,13 @@ export async function partnerTwoDayNoticeLookup(request,env) {
       if(size>192){await reader.cancel();return response(400,{ok:false});} chunks.push(value);}
     body=JSON.parse(await new Blob(chunks).text());
   } catch {return response(400,{ok:false});}
-  if (!body || Object.keys(body).length!==1 || typeof body.reference!=='string' || !referencePattern.test(body.reference)) return response(400,{ok:false});
+  if (!body || Object.keys(body).length!==1 || typeof body.reference!=='string' || !(jan06?jan06Pattern:referencePattern).test(body.reference)) return response(400,{ok:false});
+  if (jan06) {
+    const row=await env.PARTNER_TWO_DAY_DB.prepare(`SELECT reference,seats,amount_rm,created_at FROM jan06_signups WHERE reference=? AND status='pending_payment'`).bind(body.reference).first();
+    if (!row || row.reference!==body.reference || ![1,2].includes(row.seats) || row.amount_rm!==3000 || !Number.isFinite(Date.parse(row.created_at))) return response(404,{ok:false});
+    const partner=['🔔 新报名｜两天 AI 企业助理课程','上课日期：2027 年 1 月 6–7 日',`报名编号：#${row.reference.replace('-','')}`,`人数：${row.seats} 位`,`应付：${rm(row.amount_rm)}（待付款）`,`报名时间：${formatMalaysiaTime(row.created_at)}`].join('\n');
+    return response(200,{reference:row.reference,createdAt:row.created_at,partner});
+  }
   const row = await env.PARTNER_TWO_DAY_DB.prepare(`SELECT reference,contact_name,contact_phone,seats,amount_rm,created_at
     FROM signups WHERE reference=? AND status='pending_payment'`).bind(body.reference).first();
   if (!row) return response(404,{ok:false});

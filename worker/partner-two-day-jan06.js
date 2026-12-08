@@ -34,7 +34,7 @@ export async function jan06Page(request, env) {
   }),status,headers);
 }
 
-export async function registerJan06(request, env) {
+export async function registerJan06(request, env, onSaved=()=>{}) {
   const {status}=windowFor(env,Date.now());
   const unavailableReply = status=>reply(status,{ok:false,...(status===410?{closed:true}:{}),message:status===410?'报名已截止。':unavailable});
   if (status!==200) return unavailableReply(status);
@@ -83,6 +83,7 @@ export async function registerJan06(request, env) {
     if (!result?.success) throw new Error('insert rejected');
     if (result.meta?.changes===0) return reply(409,{ok:false,message:'这个号码已经报过名。如需查询，请联系主办方。'});
     if (result.meta?.changes!==1) throw new Error('insert not confirmed');
+    onSaved({reference});
     return reply(200,{ok:true,reference,status:'pending_payment',name,seats,amount,whatsapp:legacyTwoDayWhatsApp(env),bank:PARTNER_TWO_DAY_BANK,
       message:'报名资料已收到，请按以下资料转账。'});
   } catch { return reply(503,{ok:false,message:'暂时无法保存，请稍后再试。'}); }

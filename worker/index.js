@@ -45,7 +45,17 @@ async function route(request, env, ctx) {
     if (twoDaySelector().length) return isJan06() && ['GET','HEAD'].includes(request.method)?jan06Page(request,env):invalidTwoDayCohort();
     if (['GET','HEAD'].includes(request.method)) return partnerTwoDayPage(env,request.method);
   }
-  if (path===JAN06_API) return isJan06() && request.method==='POST'?registerJan06(request,env):invalidTwoDayCohort();
+  if (path===JAN06_API) {
+    if (!isJan06() || request.method!=='POST') return invalidTwoDayCohort();
+    let notice;
+    const result=await registerJan06(request,env,row=>{notice=row;});
+    if (notice) {
+      const delivery=notifyPartnerTwoDay(env,notice,true);
+      if (typeof ctx?.waitUntil==='function') ctx.waitUntil(delivery); else await delivery;
+    }
+    return result;
+  }
+  if (path==='/api/internal/2days-botsclass/jan06/notice' && request.method==='POST') return partnerTwoDayNoticeLookup(request,env,true);
   if (path==='/api/2days-botsclass/reservations' && request.method==='POST') return reservePartnerTwoDay(request,env);
   if (path==='/api/2days-botsclass/registrations' && request.method==='POST') {
     if (twoDaySelector().length) return invalidTwoDayCohort();
