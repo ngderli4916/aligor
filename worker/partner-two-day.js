@@ -136,18 +136,18 @@ export function renderPartnerTwoDay(state) {
   const bogo = feesSet && fees[2] < fees[1]*2; // two seats cost less than two singles, e.g. buy one, get one free
   const bank = PARTNER_TWO_DAY_BANK;
   const closedCard = `<div class="closed-card"><strong>报名已截止</strong><p>${jan06?`截止时间：${deadlineLabel}（马来西亚时间）。`:'报名在 2026 年 12 月 7 日（星期一）11:59PM 截止。'}如有疑问，请直接联系我们。</p></div>`;
-  const form = `<noscript><p>请启用 JavaScript 后提交。</p></noscript><form id="signup" autocomplete="on" method="post" action="${jan06?.action||registrationPath}" novalidate>
+  const form = `${jan06?'':'<noscript><p>请启用 JavaScript 后提交。</p></noscript>'}<form id="signup" autocomplete="on" method="post" action="${jan06?.action||registrationPath}" novalidate>
 <ol class="steps">
 <li class="step"><h3><span class="n">1</span>填写报名资料</h3>
 <label for="name">第一位学员姓名</label><input id="name" name="name" required maxlength="100" autocomplete="name">
 <label for="phone">联络手机号码（WhatsApp）</label><input id="phone" name="phone" required type="tel" maxlength="30" autocomplete="tel" inputmode="tel" placeholder="${jan06?'012-345 6789 或 +65 8123 4567':'012-345 6789'}">
-<fieldset><legend>报名人数</legend><div class="stepper"><button type="button" class="step-btn" data-d="-1" aria-label="减少一位">−</button><label class="seat-box"><input id="seats" name="seats" type="number" inputmode="numeric" min="1" max="${maxSeats}" value="1" aria-label="报名人数"><span>位</span></label><button type="button" class="step-btn" data-d="1" aria-label="增加一位">+</button></div>
+<fieldset><legend>报名人数</legend>${jan06?'<select id="seats" name="seats" aria-label="报名人数" style="font:inherit;padding:12px;width:100%;border:1px solid #b6a691;border-radius:8px;background:#fff;color:#23190f"><option value="1">1 位 · RM3,000</option><option value="2">2 位 · 合计 RM3,000</option></select>':`<div class="stepper"><button type="button" class="step-btn" data-d="-1" aria-label="减少一位">−</button><label class="seat-box"><input id="seats" name="seats" type="number" inputmode="numeric" min="1" max="${maxSeats}" value="1" aria-label="报名人数"><span>位</span></label><button type="button" class="step-btn" data-d="1" aria-label="增加一位">+</button></div>`}
 ${bogo&&fees[2]===fees[1]?'<p class="seat-hint">买一送一：每 2 位只收 1 位的价钱。</p>':''}${jan06?'':`<p class="seat-hint">超过 ${PARTNER_TWO_DAY_MAX_SEATS} 位请直接 WhatsApp 我们。</p>`}</fieldset>
 <label class="check" for="companyInvoice"><input id="companyInvoice" name="companyInvoice" type="checkbox">需要开单给公司</label>
-<div id="company" class="conditional" hidden><label for="companyName">公司开单名称</label><input id="companyName" name="companyName" maxlength="160" autocomplete="organization" disabled><label for="companyAddress">公司地址 <span class="optional">选填</span></label><input id="companyAddress" name="companyAddress" maxlength="300" autocomplete="street-address" disabled><p>其他公司资料，之后需要时再向你确认。</p></div>
+<div id="company" class="conditional"${jan06?'':' hidden'}><label for="companyName">公司开单名称</label><input id="companyName" name="companyName" maxlength="160" autocomplete="organization"${jan06?'':' disabled'}><label for="companyAddress">公司地址 <span class="optional">选填</span></label><input id="companyAddress" name="companyAddress" maxlength="300" autocomplete="street-address"${jan06?'':' disabled'}><p>其他公司资料，之后需要时再向你确认。</p></div>
 </li>
 <li class="step"><h3><span class="n">2</span>应付金额</h3>
-<div class="amount${feesSet?'':' pending'}"><span id="amountLabel">1 位学员</span><span class="price"><s id="was" hidden></s><strong id="amount">${feeText(1)}</strong></span></div>
+<div class="amount${feesSet?'':' pending'}"><span id="amountLabel">${jan06?'报名合计':'1 位学员'}</span><span class="price"><s id="was" hidden></s><strong id="amount">${feeText(1)}</strong></span></div>
 <p id="promo" class="promo" hidden></p>
 ${feesSet?'':'<p class="note">一人和两人的收费确认后才开放报名。</p>'}
 <div class="honeypot" aria-hidden="true"><label for="website">请留空</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>
@@ -183,7 +183,7 @@ if(f){const result=document.querySelector('#result'), button=f.querySelector('#s
 const seatsEl=f.elements.seats;
 function seatCount(){const n=parseInt(seatsEl.value,10);return Number.isFinite(n)?Math.min(MAX,Math.max(1,n)):1;}
 function fields(){const n=seatCount(), many=n>1, bill=f.elements.companyInvoice.checked;document.querySelector('#company').hidden=!bill;f.elements.companyName.disabled=!bill;f.elements.companyName.required=bill;f.elements.companyAddress.disabled=!bill;
-f.querySelector('[data-d="-1"]').disabled=n<=1;f.querySelector('[data-d="1"]').disabled=n>=MAX;
+${jan06?`for(const step of f.querySelectorAll('.step-btn'))step.disabled=Number(step.dataset.d)<0?n<=1:n>=MAX;`:`f.querySelector('[data-d="-1"]').disabled=n<=1;f.querySelector('[data-d="1"]').disabled=n>=MAX;`}
 document.querySelector('#amountLabel').textContent=n+' 位学员'+(many?'合计':'');document.querySelector('#amount').textContent=FEES?money(price(n)):'费用待确认';
 const save=FEES?freeOf(n):0, fr=FEES&&FEES[2]===FEES[1]?Math.floor(n/2):0;document.querySelector('#was').hidden=!save;document.querySelector('#was').textContent=save?money(n*FEES[1]):'';
 const pr=document.querySelector('#promo');pr.hidden=!save;pr.textContent=fr?'买一送一：免费 '+fr+' 位，省 '+money(save):save?'多人同报优惠，省 '+money(save):'';}

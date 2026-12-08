@@ -134,3 +134,20 @@ test('accepts international numbers for both seat options and deduplicates varia
   for(const phone of ['123','+00 12345678','call me','----------------']) assert.equal((await register(env,{...form,phone})).status,422,phone);
   assert.deepEqual(db.prepare('SELECT contact_phone FROM jan06_signups ORDER BY id').all().map(r=>r.contact_phone),['6581234567','447700900123','60100000148','12025550100']);
 });
+
+
+test('native mobile form saves 2 seats and renders readable HTML without JavaScript',async(t)=>{
+  t.mock.method(Date,'now',()=>Date.parse(start));
+  const {env,db}=fixture(t);
+  const post=(values,headers)=>send(env,api+selector,new URLSearchParams(values),headers);
+  const formBody={name:'Mobile <b>Test</b>',phone:'+65 8123 4567',seats:'2',companyInvoice:'on',companyName:'Synthetic Co',website:''};
+  const cross=await post(formBody,{origin:'https://example.invalid'});
+  assert.equal(cross.status,403);
+  const bad=await post({...formBody,seats:'3'});
+  assert.equal(bad.status,422);assert.match(bad.headers.get('content-type'),/^text\/html/);
+  const ok=await post(formBody);
+  assert.equal(ok.status,200);assert.match(ok.headers.get('content-type'),/^text\/html/);
+  const html=await ok.text();assert.match(html,/报名成功/);assert.match(html,/2 位/);assert.match(html,/RM3,000/);assert.match(html,/Mobile &lt;b&gt;Test&lt;\/b&gt;/);
+  assert.deepEqual(db.prepare('SELECT seats,amount_rm FROM jan06_signups').all().map(r=>[r.seats,r.amount_rm]),[[2,3000]]);
+  const dupe=await post(formBody);assert.equal(dupe.status,409);assert.match(await dupe.text(),/已经报过名/);
+});

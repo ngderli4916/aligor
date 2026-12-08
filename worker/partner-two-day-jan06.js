@@ -11,6 +11,16 @@ const headers = {'cache-control':'no-store, private','x-robots-tag':'noindex, no
 const reply = (status,data) => Response.json(data,{status,headers});
 export const invalidTwoDayCohort = () => reply(404,{ok:false,message:'找不到这个报名场次。'});
 
+const pagePath=`/2days-botsclass/?cohort=${JAN06_SELECTOR}`;
+const escapeHtml = value => String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+function nativeResult(status,data) {
+  const e=escapeHtml;
+  const reference=data.ok?'#'+data.reference.replace('-',''):'';
+  const title=data.ok?'报名成功 · 待付款':'报名未提交';
+  const payment=data.ok?`<p>报名编号：<strong>${e(reference)}</strong></p><p>${e(data.name)} · ${data.seats} 位</p><p>应付：RM${data.amount.toLocaleString('en-MY')}</p><p>收款户名：${e(data.bank.holder)}<br>银行：${e(data.bank.bank)}<br>户口号码：${e(data.bank.account)}</p><p>转账备注请写 ${e(reference)}。</p><p><a href="https://wa.me/${encodeURIComponent(data.whatsapp)}?text=${encodeURIComponent(`你好，我要提交报名 ${reference} 的付款凭证。`)}">WhatsApp 发送付款凭证</a></p>`:'';
+  return partnerTwoDayPageResponse('POST',()=>`<!doctype html><html lang="zh-Hans"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><style>body{margin:0;padding:24px;font:16px/1.6 system-ui;color:#23190f;background:#fcf7ef}main{max-width:520px;margin:auto;padding:24px;background:white;border-radius:16px}a{color:#743d09}h1{font-size:1.5rem}</style></head><body><main><h1>${title}</h1><p>${e(data.message)}</p>${payment}<a href="${pagePath}">返回报名页面</a></main></body></html>`,status,headers);
+}
+
 function windowFor(env, now) {
   const value=env.PARTNER_TWO_DAY_JAN06_ACTIVATION;
   if (!env.PARTNER_TWO_DAY_DB || typeof value!=='string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+08:00$/.test(value)) return {status:503};
@@ -34,11 +44,14 @@ export async function jan06Page(request, env) {
 }
 
 export async function registerJan06(request, env, onSaved=()=>{}) {
+  const type=request.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
+  const native=type==='application/x-www-form-urlencoded';
+  const reply=native?nativeResult:(status,data)=>Response.json(data,{status,headers});
   const {status}=windowFor(env,Date.now());
   const unavailableReply = status=>reply(status,{ok:false,...(status===410?{closed:true}:{}),message:status===410?'报名已截止。':unavailable});
   if (status!==200) return unavailableReply(status);
   if (request.headers.get('origin')!==new URL(request.url).origin) return reply(403,{ok:false,message:'请从报名页面提交。'});
-  if (request.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='application/json') return reply(415,{ok:false,message:'提交格式不正确。'});
+  if (!native && type!=='application/json') return reply(415,{ok:false,message:'提交格式不正确。'});
   const reader=request.body?.getReader();
   let data;
   try {
@@ -49,7 +62,13 @@ export async function registerJan06(request, env, onSaved=()=>{}) {
       if (size>4096) { await reader.cancel(); return reply(413,{ok:false,message:'表单过长。'}); }
       text+=decoder.decode(value,{stream:true});
     }
-    data=JSON.parse(text+decoder.decode());
+    text+=decoder.decode();
+    if (native) {
+      const params=new URLSearchParams(text);
+      for (const k of new Set(params.keys())) if (params.getAll(k).length!==1) throw Error('duplicate field');
+      const seats=params.get('seats');
+      data={...Object.fromEntries(params),seats:seats==='1'?1:seats==='2'?2:0,companyInvoice:params.get('companyInvoice')==='on'};
+    } else data=JSON.parse(text);
   } catch { return reply(400,{ok:false,message:'无法读取表单资料。'}); }
   if (!data || typeof data!=='object' || Array.isArray(data) || data.website) return reply(400,{ok:false,message:'请重新打开页面提交。'});
   const bad = (field,message)=>reply(422,{ok:false,field,message});
@@ -73,7 +92,7 @@ export async function registerJan06(request, env, onSaved=()=>{}) {
   const address=companyInvoice?field(data.companyAddress??'',300):null;
   if (companyInvoice&&address===null) return bad('companyAddress','公司地址最多 300 字。');
   const amount=fees[seats];
-  if (data.expectedAmount!==amount) return reply(409,{ok:false,message:'请重新打开报名页面确认金额。'});
+  if (!native && data.expectedAmount!==amount) return reply(409,{ok:false,message:'请重新打开报名页面确认金额。'});
   const savedAt=Date.now(), current=windowFor(env,savedAt).status;
   if (current!==200) return unavailableReply(current);
   const reference=partnerTwoDayReference('J6');
