@@ -40,9 +40,10 @@ export async function partnerTwoDayNoticeLookup(request,env,jan06=false) {
   } catch {return response(400,{ok:false});}
   if (!body || Object.keys(body).length!==1 || typeof body.reference!=='string' || !(jan06?jan06Pattern:referencePattern).test(body.reference)) return response(400,{ok:false});
   if (jan06) {
-    const row=await env.PARTNER_TWO_DAY_DB.prepare(`SELECT reference,seats,amount_rm,created_at FROM jan06_signups WHERE reference=? AND status='pending_payment'`).bind(body.reference).first();
+    const row=await env.PARTNER_TWO_DAY_DB.prepare(`SELECT reference,contact_name,contact_phone,seats,amount_rm,created_at FROM jan06_signups WHERE reference=? AND status='pending_payment'`).bind(body.reference).first();
     if (!row || row.reference!==body.reference || ![1,2].includes(row.seats) || row.amount_rm!==3000 || !Number.isFinite(Date.parse(row.created_at))) return response(404,{ok:false});
-    const partner=['🔔 新报名｜两天 AI 企业助理课程','上课日期：2027 年 1 月 6–7 日',`报名编号：#${row.reference.replace('-','')}`,`人数：${row.seats} 位`,`应付：${rm(row.amount_rm)}（待付款）`,`报名时间：${formatMalaysiaTime(row.created_at)}`].join('\n');
+    if (typeof row.contact_name!=='string' || !row.contact_name.trim() || !/^[1-9]\d{6,14}$/.test(row.contact_phone)) return response(503,{ok:false});
+    const partner=['🔔 新报名｜两天 AI 企业助理课程','上课日期：2027 年 1 月 6–7 日',`报名编号：#${row.reference.replace('-','')}`,`报名人：${row.contact_name}`,`WhatsApp：+${row.contact_phone}`,`https://wa.me/${row.contact_phone}`,`人数：${row.seats} 位`,`应付：${rm(row.amount_rm)}（待付款）`,`报名时间：${formatMalaysiaTime(row.created_at)}`].join('\n');
     return response(200,{reference:row.reference,createdAt:row.created_at,partner});
   }
   const row = await env.PARTNER_TWO_DAY_DB.prepare(`SELECT reference,contact_name,contact_phone,seats,amount_rm,created_at

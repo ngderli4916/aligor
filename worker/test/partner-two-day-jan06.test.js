@@ -118,7 +118,7 @@ test('January dispatch is reference-only and only after a successful insert',asy
   assert.equal((await send(env,lookup,{reference})).status,401);
   const e=await send(env,lookup,{reference},{authorization:'Bearer synthetic-key'});
   assert.equal(e.status,200);const msg=await e.json();assert.deepEqual(Object.keys(msg).sort(),['createdAt','partner','reference']);
-  assert.match(msg.partner,/2027 年 1 月 6–7 日/);assert.ok(msg.partner.includes('#'+reference.replace('-','')));assert.doesNotMatch(msg.partner,/0100000148|Synthetic|37900006808/);
+  assert.match(msg.partner,/2027 年 1 月 6–7 日/);assert.ok(msg.partner.includes('#'+reference.replace('-','')));assert.match(msg.partner,/报名人：Synthetic\nWhatsApp：\+60100000148\nhttps:\/\/wa\.me\/60100000148/);assert.doesNotMatch(msg.partner,/37900006808/);
 });
 
 
