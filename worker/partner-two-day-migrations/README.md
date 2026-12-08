@@ -35,3 +35,9 @@ npx wrangler dev --local --ip 127.0.0.1 --port 18764 --config wrangler.partner-t
   --var PARTNER_TWO_DAY_FEE_1:1111 --var PARTNER_TWO_DAY_FEE_2:2222 --var PARTNER_TWO_DAY_PAYMENT_OPEN:1 --var PARTNER_TWO_DAY_TEST_MODE:1
 ```
 Add `--var PARTNER_TWO_DAY_DEADLINE:<ISO time>` to test the countdown expiry.
+
+## January 6–7, 2027: link-based paid intake
+
+- `/2days-botsclass/?cohort=2026-12-08` is shareable, no attendance or code requirement. It submits only to `/api/2days-botsclass/jan06/registrations?cohort=2026-12-08` and writes to `jan06_signups`, never to the December table.
+- Apply only additive `0005_jan06_intake.sql` on the existing two-day D1. Do not populate production with synthetic records. Old tables, prices and notifications stay untouched.
+- The inclusive activation is configured in Malaysia time; acceptance ends exactly seven days later. The amount is RM3,000 total for one or two seats. Transfer details appear only after a pending-payment row is saved; no automatic sends. Privately look up the transfer remark `#J6XXXXXX` as `J6-XXXXXX` in `jan06_signups`.

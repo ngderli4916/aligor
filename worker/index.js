@@ -1,6 +1,7 @@
 import { ONLINE_PATH, ONLINE_API, onlineClassPage, verifyOnlineClass, onlineClassCsv } from './online-class.js';
 import { notifyPartnerTwoDay, partnerTwoDayNoticeLookup } from './partner-two-day-notify.js';
 import { partnerTwoDayPage, reservePartnerTwoDay, registerPartnerTwoDay } from './partner-two-day.js';
+import { JAN06_API, JAN06_SELECTOR, invalidTwoDayCohort, jan06Page, registerJan06 } from './partner-two-day-jan06.js';
 import { STATUSES, normalizePhone, cleanText, waUrl, csvEscape, htmlEscape, parseBotCommand, MALAYSIA_STATES, HEARD_FROM_OPTIONS, REFERRAL_OPTION, JOB_ROLE_OPTIONS, JOB_ROLE_OTHER } from './lib.js';
 import { recordView, getStats } from './analytics.js';
 import { AI_AGENT_BATCH, AI_AGENT_CURRENT_BATCH, isAiAgentBatch, buildCustomerMessage, buildLeadNotification, leadCode, parseLeadCode, redactSecrets } from './notify.js';
@@ -38,9 +39,16 @@ async function route(request, env, ctx) {
     const result=await verifyOnlineClass(request,env);
     return json(result.body,result.status,noindex);
   }
-  if (['/2days-botsclass','/2days-botsclass/'].includes(path) && ['GET','HEAD'].includes(request.method)) return partnerTwoDayPage(env,request.method);
+  const twoDaySelector=()=>url.searchParams.getAll('cohort');
+  const isJan06=()=>twoDaySelector().length===1 && twoDaySelector()[0]===JAN06_SELECTOR;
+  if (['/2days-botsclass','/2days-botsclass/'].includes(path)) {
+    if (twoDaySelector().length) return isJan06() && ['GET','HEAD'].includes(request.method)?jan06Page(request,env):invalidTwoDayCohort();
+    if (['GET','HEAD'].includes(request.method)) return partnerTwoDayPage(env,request.method);
+  }
+  if (path===JAN06_API) return isJan06() && request.method==='POST'?registerJan06(request,env):invalidTwoDayCohort();
   if (path==='/api/2days-botsclass/reservations' && request.method==='POST') return reservePartnerTwoDay(request,env);
   if (path==='/api/2days-botsclass/registrations' && request.method==='POST') {
+    if (twoDaySelector().length) return invalidTwoDayCohort();
     let notice;
     const response = await registerPartnerTwoDay(request,env,Date.now(),row=>{notice=row;});
     if (notice) {
