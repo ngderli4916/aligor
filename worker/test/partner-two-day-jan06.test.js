@@ -120,3 +120,17 @@ test('January dispatch is reference-only and only after a successful insert',asy
   assert.equal(e.status,200);const msg=await e.json();assert.deepEqual(Object.keys(msg).sort(),['createdAt','partner','reference']);
   assert.match(msg.partner,/2027 年 1 月 6–7 日/);assert.ok(msg.partner.includes('#'+reference.replace('-','')));assert.doesNotMatch(msg.partner,/0100000148|Synthetic|37900006808/);
 });
+
+
+test('accepts international numbers for both seat options and deduplicates variants',async(t)=>{
+  t.mock.method(Date,'now',()=>Date.parse(start));
+  const {env,db}=fixture(t);
+  for(const [phone,seats] of [['+65 8123 4567',2],['+44 7700 900123',1],['010-000 0148',1],['+1 (202) 555-0100',2]]) {
+    const response=await register(env,{...form,phone,seats});
+    assert.equal(response.status,200,phone);
+    assert.equal((await response.json()).amount,3000);
+  }
+  for(const phone of ['8123 4567','0065 8123 4567','+60 10 000 0148']) assert.equal((await register(env,{...form,phone})).status,409,phone);
+  for(const phone of ['123','+00 12345678','call me','----------------']) assert.equal((await register(env,{...form,phone})).status,422,phone);
+  assert.deepEqual(db.prepare('SELECT contact_phone FROM jan06_signups ORDER BY id').all().map(r=>r.contact_phone),['6581234567','447700900123','60100000148','12025550100']);
+});

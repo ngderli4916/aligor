@@ -1,5 +1,4 @@
 import { PARTNER_TWO_DAY_BANK, legacyTwoDayWhatsApp, partnerTwoDayReference, partnerTwoDayPageResponse, renderPartnerTwoDay } from './partner-two-day.js';
-import { normalizePhone } from './lib.js';
 
 export const JAN06_SELECTOR = '2026-12-08';
 export const JAN06_API = '/api/2days-botsclass/jan06/registrations';
@@ -56,12 +55,15 @@ export async function registerJan06(request, env, onSaved=()=>{}) {
   const bad = (field,message)=>reply(422,{ok:false,field,message});
   const {seats,companyInvoice}=data;
   if (seats!==1 && seats!==2) return bad('seats','请选择 1 位或 2 位学员。');
-  let phone;
-  try {
-    if (typeof data.phone!=='string'||data.phone.length>32||!/^\+?[\d ()-]+$/.test(data.phone.trim())) throw Error();
-    phone=normalizePhone(data.phone);
-    if (!/^601[0-9]{8,9}$/.test(phone)) throw Error();
-  } catch { return bad('phone','请填写有效的马来西亚手机号码。'); }
+  const rawPhone=typeof data.phone==='string'?data.phone.trim():'';
+  const phoneError=()=>bad('phone','请填写有效的联络号码，海外号码请加国家区号（例如 +65）。');
+  if (rawPhone.length>30||!/^\+?[\d ()-]+$/.test(rawPhone)) return phoneError();
+  let phone=rawPhone.replace(/\D/g,'');
+  const explicit=rawPhone.startsWith('+')||phone.startsWith('00');
+  if (!rawPhone.startsWith('+')&&phone.startsWith('00')) phone=phone.slice(2);
+  if (!explicit&&/^01\d{8,9}$/.test(phone)) phone='60'+phone.slice(1);
+  else if (!explicit&&/^[89]\d{7}$/.test(phone)) phone='65'+phone;
+  if (!/^[1-9]\d{6,14}$/.test(phone)) return phoneError();
   if (typeof companyInvoice!=='boolean') return bad('companyInvoice','请确认公司开单选项。');
   const field = (value,max)=>typeof value==='string'&&value.length<=max&&!/[\u0000-\u001f\u007f]/.test(value)?value.trim():null;
   const name=field(data.name,100);

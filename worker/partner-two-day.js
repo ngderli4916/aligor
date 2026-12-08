@@ -140,7 +140,7 @@ export function renderPartnerTwoDay(state) {
 <ol class="steps">
 <li class="step"><h3><span class="n">1</span>填写报名资料</h3>
 <label for="name">第一位学员姓名</label><input id="name" name="name" required maxlength="100" autocomplete="name">
-<label for="phone">联络手机号码（WhatsApp）</label><input id="phone" name="phone" required type="tel" maxlength="30" autocomplete="tel" inputmode="tel" placeholder="012-345 6789">
+<label for="phone">联络手机号码（WhatsApp）</label><input id="phone" name="phone" required type="tel" maxlength="30" autocomplete="tel" inputmode="tel" placeholder="${jan06?'012-345 6789 或 +65 8123 4567':'012-345 6789'}">
 <fieldset><legend>报名人数</legend><div class="stepper"><button type="button" class="step-btn" data-d="-1" aria-label="减少一位">−</button><label class="seat-box"><input id="seats" name="seats" type="number" inputmode="numeric" min="1" max="${maxSeats}" value="1" aria-label="报名人数"><span>位</span></label><button type="button" class="step-btn" data-d="1" aria-label="增加一位">+</button></div>
 ${bogo&&fees[2]===fees[1]?'<p class="seat-hint">买一送一：每 2 位只收 1 位的价钱。</p>':''}${jan06?'':`<p class="seat-hint">超过 ${PARTNER_TWO_DAY_MAX_SEATS} 位请直接 WhatsApp 我们。</p>`}</fieldset>
 <label class="check" for="companyInvoice"><input id="companyInvoice" name="companyInvoice" type="checkbox">需要开单给公司</label>
