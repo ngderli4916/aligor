@@ -7,7 +7,7 @@
 //  2. Cloudflare Access application JWT (signature, issuer, audience, expiry) + email allowlist.
 // With neither configured, or a missing/wrong key/token, no lead data is returned.
 import { AI_AGENT_BATCH, AI_AGENT_CURRENT_BATCH, leadCode } from './notify.js';
-import { CHECKIN_EVENT } from './workshop-checkin.js';
+import { CHECKIN_EVENT, DEC08_CHECKIN_EVENT } from './workshop-checkin.js';
 
 export const TEAM_DASHBOARD_PATH = '/team/ai-personal-assistant';
 export const TEAM_DASHBOARD_API = `${TEAM_DASHBOARD_PATH}/api/registrations`;
@@ -55,7 +55,7 @@ export async function teamDashboardRoute(request, env) {
   const access = await verifyTeamAccess(request, env);
   if (!access.ok) return jsonResponse({ ok: false, error: access.message }, access.status);
   try {
-    return jsonResponse({ ok: true, ...(await listCourseRegistrations(env,path===ATTENDANCE_API,path===TEAM_DASHBOARD_API && url.searchParams.get('cohort')==='2026-12-08' ? AI_AGENT_CURRENT_BATCH : AI_AGENT_BATCH)) });
+    return jsonResponse({ ok: true, ...(await listCourseRegistrations(env,path===ATTENDANCE_API,url.searchParams.get('cohort')==='2026-12-08' ? AI_AGENT_CURRENT_BATCH : AI_AGENT_BATCH)) });
   } catch (error) {
     // Never log lead rows or tokens; the error class/message is enough to debug.
     console.error('team_dashboard_read_failed', String(error?.name || 'Error'));
@@ -66,12 +66,13 @@ export async function teamDashboardRoute(request, env) {
 // ---------- data ----------
 
 export async function listCourseRegistrations(env, attendance=false, batch=AI_AGENT_BATCH) {
-  const where = "WHERE batch=? AND source=? AND status!='cancelled'";
+  const event=batch===AI_AGENT_CURRENT_BATCH?DEC08_CHECKIN_EVENT:CHECKIN_EVENT;
+  const where = "WHERE batch=? AND source=? AND lower(coalesce(status,'')) NOT IN ('cancelled','canceled')";
   const binds = [batch, SOURCE];
   const total = (await env.DB.prepare(`SELECT COUNT(*) AS n FROM leads ${where}`).bind(...binds).first())?.n || 0;
   const extra=attendance?`,(SELECT e.created_at FROM lead_events e WHERE e.lead_id=leads.id AND e.event_type=? ORDER BY e.id LIMIT 1) AS checked_at,
   (SELECT e.details FROM lead_events e WHERE e.lead_id=leads.id AND e.event_type=? ORDER BY e.id LIMIT 1) AS checkin_type`:'';
-  const rows = (await env.DB.prepare(`SELECT id,name,company,industry,phone_e164,created_at${extra} FROM leads ${where} ORDER BY created_at DESC, id DESC LIMIT ${MAX_ROWS}`).bind(...(attendance?[CHECKIN_EVENT,CHECKIN_EVENT,...binds]:binds)).all()).results || [];
+  const rows = (await env.DB.prepare(`SELECT id,name,company,industry,phone_e164,created_at${extra} FROM leads ${where} ORDER BY created_at DESC, id DESC LIMIT ${MAX_ROWS}`).bind(...(attendance?[event,event,...binds]:binds)).all()).results || [];
   return {
     total,
     registrations: rows.map(row => ({
@@ -239,7 +240,7 @@ footer{max-width:1100px;margin:0 auto;padding:16px;color:var(--muted);font-size:
 </style></head><body>
 <header><p class="eyebrow">团队看板 · 只读</p><h1>AI 助理｜报名名单</h1>
 <section class="summary" aria-live="polite"><p class="total"><span>有效报名</span><b id="total">—</b></p><p class="meta" id="meta">读取中…</p></section></header>
-<main><nav class="tools" aria-label="看板列表"><button id="registration-tab" type="button" aria-pressed="true">11 月 26 日报名</button><button id="second-tab" type="button" aria-pressed="false">12 月 8 日报名</button><button id="attendance-tab" type="button" aria-pressed="false">签到列表</button></nav><div class="tools"><input id="q" type="search" placeholder="搜索姓名或公司" aria-label="搜索姓名或公司" autocomplete="off"><button id="refresh" type="button">刷新</button></div>
+<main><nav class="tools" aria-label="看板列表"><button id="registration-tab" type="button" aria-pressed="true">11 月 26 日报名</button><button id="second-tab" type="button" aria-pressed="false">12 月 8 日报名</button><button id="attendance-tab" type="button" aria-pressed="false">签到列表（11 月 26 日）</button><button id="second-attendance-tab" type="button" aria-pressed="false">12 月 8 日签到列表</button></nav><div class="tools"><input id="q" type="search" placeholder="搜索姓名或公司" aria-label="搜索姓名或公司" autocomplete="off"><button id="refresh" type="button">刷新</button></div>
 <p id="notice" class="notice" role="alert"></p><p id="count" class="count"></p>
 <div id="empty" class="empty" hidden></div>
 <table id="table" hidden><thead><tr><th>报名 ID</th><th>姓名</th><th>公司</th><th>行业</th><th>联系电话</th><th id="time-head">报名时间（UTC+8）</th></tr></thead><tbody id="rows"></tbody></table></main>
@@ -264,7 +265,7 @@ async function load(){
   const run=++generation;
   btn.disabled=true;btn.textContent='读取中…';notice.textContent='';notice.className='notice';
   try{
-    const res=await fetch(attendance?'${ATTENDANCE_API}':'${TEAM_DASHBOARD_API}'+(second?'?cohort=2026-12-08':''),{cache:'no-store',credentials:'same-origin',headers:linkKey?{accept:'application/json','${LINK_KEY_HEADER}':linkKey}:{accept:'application/json'}});
+    const res=await fetch((attendance?'${ATTENDANCE_API}':'${TEAM_DASHBOARD_API}')+(second?'?cohort=2026-12-08':''),{cache:'no-store',credentials:'same-origin',headers:linkKey?{accept:'application/json','${LINK_KEY_HEADER}':linkKey}:{accept:'application/json'}});
     let data=null;try{data=await res.json()}catch{}
     if(run!==generation)return;
     if(!res.ok||!data||!data.ok){
@@ -282,8 +283,8 @@ async function load(){
     $('#meta').textContent=loaded?'以下仍是上次读取的名单':'';
   }finally{if(run===generation){btn.disabled=false;btn.textContent='刷新';render()}}
 }
-function selectTab(value,next=false){attendance=value;second=next;$('#second-tab').setAttribute('aria-pressed',String(next));list=[];loaded=false;$('#meta').textContent='读取中…';$('#total').textContent='—';$('#attendance-tab').setAttribute('aria-pressed',String(value));$('#registration-tab').setAttribute('aria-pressed',String(!value&&!next));$('#time-head').textContent=value?'签到状态／时间（UTC+8）':'报名时间（UTC+8）';render();load();}
-$('#second-tab').addEventListener('click',()=>selectTab(false,true));$('#registration-tab').addEventListener('click',()=>selectTab(false));$('#attendance-tab').addEventListener('click',()=>selectTab(true));
+function selectTab(value,next=false){attendance=value;second=next;$('#second-tab').setAttribute('aria-pressed',String(next&&!value));$('#second-attendance-tab').setAttribute('aria-pressed',String(next&&value));list=[];loaded=false;$('#meta').textContent='读取中…';$('#total').textContent='—';$('#attendance-tab').setAttribute('aria-pressed',String(value&&!next));$('#registration-tab').setAttribute('aria-pressed',String(!value&&!next));$('#time-head').textContent=value?'签到状态／时间（UTC+8）':'报名时间（UTC+8）';render();load();}
+$('#second-attendance-tab').addEventListener('click',()=>selectTab(true,true));$('#second-tab').addEventListener('click',()=>selectTab(false,true));$('#registration-tab').addEventListener('click',()=>selectTab(false));$('#attendance-tab').addEventListener('click',()=>selectTab(true));
 q.addEventListener('input',render);btn.addEventListener('click',load);
 addEventListener('hashchange',()=>{linkKey=new URLSearchParams(location.hash.slice(1)).get('k');list=[];loaded=false;$('#total').textContent='—';load()});load();
 </script></body></html>`;

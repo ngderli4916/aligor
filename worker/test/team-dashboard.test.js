@@ -107,7 +107,9 @@ test('a new public registration shows up on the next refresh; cancelling removes
   const archive = await (await worker.fetch(get(TEAM_DASHBOARD_API, token), env)).json();
   assert.deepEqual(archive.registrations.map(r => r.name), ['Beta Sample', '甲 同学']);
   const attendance = await (await worker.fetch(get(`${TEAM_DASHBOARD_PATH}/api/attendance?cohort=2026-12-08`, token), env)).json();
-  assert.deepEqual(attendance.registrations.map(r => r.name), ['Beta Sample', '甲 同学']);
+  assert.deepEqual(attendance.registrations.map(r => r.name), ['Newest Synthetic']);
+  const oldAttendance=await(await worker.fetch(get(`${TEAM_DASHBOARD_PATH}/api/attendance`,token),env)).json();
+  assert.deepEqual(oldAttendance.registrations.map(r => r.name), ['Beta Sample','甲 同学']);
   assert.equal(after.total, before.total + 1);
   assert.equal(after.registrations[0].name, 'Newest Synthetic');
   assert.equal(after.registrations[0].phone, '+60 1000000909');

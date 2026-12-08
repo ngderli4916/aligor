@@ -1,9 +1,11 @@
 import { cleanText, normalizePhone } from './lib.js';
-import { AI_AGENT_BATCH } from './notify.js';
+import { AI_AGENT_BATCH, AI_AGENT_CURRENT_BATCH } from './notify.js';
 
 export const CHECKIN_PATH = '/workshop-checkin';
 export const CHECKIN_API = '/api/workshop-checkin';
 export const CHECKIN_EVENT = 'workshop_checkin_20261126';
+export const DEC08_CHECKIN_EVENT = 'workshop_checkin_20261208';
+const DEC08 = '2026-12-08';
 const SOURCE = 'ai-agent-registration';
 const START = Date.parse('2026-11-26T09:00:00+08:00');
 const END = Date.parse('2026-11-26T17:00:00+08:00');
@@ -21,8 +23,11 @@ async function boundedInput(request) {
   const data=JSON.parse(text+decoder.decode()); if (!data || typeof data!=='object' || Array.isArray(data)) throw Error(); return data;
 }
 export async function workshopCheckin(request, env, now=Date.now()) {
-  const hash=String(env.WORKSHOP_CHECKIN_KEY_SHA256 || '');
-  if (!env.DB || !/^[a-f0-9]{64}$/.test(hash) || now<START || now>=END) return fail(410,'本场签到未开放或已结束。');
+  const dec08=new URL(request.url).searchParams.get('cohort')===DEC08;
+  const batch=dec08?AI_AGENT_CURRENT_BATCH:AI_AGENT_BATCH, event=dec08?DEC08_CHECKIN_EVENT:CHECKIN_EVENT;
+  const start=dec08?Date.parse('2026-12-08T09:00:00+08:00'):START, end=dec08?Date.parse('2026-12-08T17:00:00+08:00'):END;
+  const hash=String((dec08?env.WORKSHOP_DEC08_KEY_SHA256:env.WORKSHOP_CHECKIN_KEY_SHA256) || '');
+  if (!env.DB || !/^[a-f0-9]{64}$/.test(hash) || now<start || now>=end) return fail(410,'本场签到未开放或已结束。');
   if (request.method!=='POST') return fail(405,'请从签到页面提交。');
   if (request.headers.get('origin')!==new URL(request.url).origin || request.headers.get('content-type')?.split(';')[0].trim().toLowerCase()!=='application/json') return fail(403,'请从签到页面提交。');
   const key=request.headers.get('x-workshop-key')||'';
@@ -33,17 +38,17 @@ export async function workshopCheckin(request, env, now=Date.now()) {
   try { data=await boundedInput(request); if(typeof data.phone!=='string'||data.phone.length>32||!/^\+?[\d ()-]+$/.test(data.phone.trim()))throw Error(); phone=normalizePhone(data.phone); }catch{return fail(422,'请输入有效的手机号码。');}
 
   if(!['checkin','walkin'].includes(data.action))return fail(422,'请重新从签到页面提交。');
-  const db=env.DB, read=db.prepare('SELECT id,name,source,status FROM leads WHERE batch=? AND phone_e164=?').bind(AI_AGENT_BATCH,phone);
+  const db=env.DB, read=db.prepare('SELECT id,name,source,status FROM leads WHERE batch=? AND phone_e164=?').bind(batch,phone);
   const before=await read.first();
-  if(before&&(before.source!==SOURCE||before.status==='cancelled'))return fail(409,'这个号码需要工作人员核对，请到签到处处理。');
+  if(before&&(before.source!==SOURCE||['cancelled','canceled'].includes(before.status?.toLowerCase())))return fail(409,'这个号码需要工作人员核对，请到签到处处理。');
   if(!before && data.action==='checkin')return reply(200,{ok:true,state:'walkin_required',message:'没有报名，需要当场报名签到。'});
   const stamp=new Date(now).toISOString();
   const addEvent=(details,id,publicId)=>db.prepare(`INSERT INTO lead_events(lead_id,event_type,actor,details,created_at)
-    SELECT id,?,'workshop-checkin',?,? FROM leads WHERE batch=? AND source=? AND status!='cancelled' AND ${id?'id':'public_id'}=?
-    AND NOT EXISTS(SELECT 1 FROM lead_events e WHERE e.lead_id=leads.id AND e.event_type=?) RETURNING lead_id`).bind(CHECKIN_EVENT,details,stamp,AI_AGENT_BATCH,SOURCE,id||publicId,CHECKIN_EVENT);
+    SELECT id,?,'workshop-checkin',?,? FROM leads WHERE batch=? AND source=? AND lower(coalesce(status,'')) NOT IN ('cancelled','canceled') AND ${id?'id':'public_id'}=?
+    AND NOT EXISTS(SELECT 1 FROM lead_events e WHERE e.lead_id=leads.id AND e.event_type=?) RETURNING lead_id`).bind(event,details,stamp,batch,SOURCE,id||publicId,event);
   if(before){
     const record=await addEvent('pre_registered',before.id).first();
-    if(!record&&!(await db.prepare('SELECT 1 AS checked FROM lead_events WHERE lead_id=? AND event_type=?').bind(before.id,CHECKIN_EVENT).first()))return fail(409,'请找工作人员协助签到。');
+    if(!record&&!(await db.prepare('SELECT 1 AS checked FROM lead_events WHERE lead_id=? AND event_type=?').bind(before.id,event).first()))return fail(409,'请找工作人员协助签到。');
     return reply(200,{ok:true,state:'checked_in',message:'签到成功：'+Array.from(before.name.trim()).slice(0,1).join('')+'＊＊'});
   }
   const field=(value,size)=>typeof value==='string'&&value.length<=size?cleanText(value,size).trim():'';
@@ -51,17 +56,18 @@ export async function workshopCheckin(request, env, now=Date.now()) {
   if(!name||!company)return fail(422,'请填写姓名及公司名称。');
   const publicId=crypto.randomUUID().slice(0,8).toUpperCase();
   const save=db.prepare(`INSERT INTO leads(public_id,name,phone_e164,batch,course,company,industry,source,status,consent_whatsapp,created_at,updated_at)
-    VALUES (?,?,?,?,'AI Agent Course',?,?,?,'new',0,?,?) ON CONFLICT(phone_e164,batch) DO NOTHING RETURNING id`).bind(publicId,name,phone,AI_AGENT_BATCH,company,industry,SOURCE,stamp,stamp);
+    VALUES (?,?,?,?,'AI Agent Course',?,?,?,'new',0,?,?) ON CONFLICT(phone_e164,batch) DO NOTHING RETURNING id`).bind(publicId,name,phone,batch,company,industry,SOURCE,stamp,stamp);
   const results=await db.batch([save,addEvent('walkin',null,publicId)]);
   if(results[0]?.results?.length!==1 || results[1]?.results?.length!==1)return fail(409,'号码已被登记，请返回并再次点击「签到」。');
   return reply(201,{ok:true,state:'walkin_checked_in',message:'现场报名及签到成功！',receipt:{name,company,industry,checked_at:stamp}});
 }
 
-export function workshopCheckinPage() {
+export function workshopCheckinPage(cohort) {
+  const dec08=cohort===DEC08;
   return new Response(`<!doctype html><html lang="zh-Hans"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AI 助理｜现场签到</title><style>
   *{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:#f3f6f4;color:#10251b;font:16px/1.55 system-ui,sans-serif}main{max-width:440px;margin:7vh auto;padding:24px}section{background:#fff;border:1px solid #d3e1d9;border-radius:18px;padding:24px}h1{line-height:1.2;margin:0}label{display:block;margin-top:12px;font-weight:600}input,button{font:inherit;width:100%;min-height:46px;border-radius:8px;padding:9px 12px}input{border:1px solid #8caaa0}button{margin-top:16px;background:#14523d;color:white;border:0;font-weight:700;cursor:pointer}button:disabled{opacity:.6}#message{font-weight:600;min-height:1.6em}small{display:block;color:#465a51}
   dl{margin:16px 0;overflow-wrap:anywhere}dt{font-weight:650}dd{margin:0 0 10px}
-  </style><main><section><h1>AI 助理｜现场签到</h1><p>11 月 26 日 · 12PM - 4PM</p><form id="form" method="post" action="${CHECKIN_API}"><label for="phone">报名时的手机号码</label><input id="phone" name="phone" type="tel" autocomplete="tel" maxlength="32" required><div id="fields" hidden><label for="name">姓名</label><input id="name" name="name" maxlength="80" disabled autocomplete="name"><label for="company">公司名称</label><input id="company" name="company" maxlength="100" disabled autocomplete="organization"><label for="industry">行业（选填）</label><input id="industry" name="industry" maxlength="80" disabled></div><button id="submit" type="submit">签到</button></form><p id="message" role="status" aria-live="polite"></p><dl id="receipt" hidden></dl><small>资料仅用于本场报名与签到。号码有误请找工作人员。</small></section></main><script>
+  </style><main><section><h1>AI 助理｜现场签到</h1><p>${dec08?'12 月 8 日':'11 月 26 日'} · 12PM - 4PM</p><form id="form" method="post" action="${CHECKIN_API}${dec08?'?cohort=2026-12-08':''}"><label for="phone">报名时的手机号码</label><input id="phone" name="phone" type="tel" autocomplete="tel" maxlength="32" required><div id="fields" hidden><label for="name">姓名</label><input id="name" name="name" maxlength="80" disabled autocomplete="name"><label for="company">公司名称</label><input id="company" name="company" maxlength="100" disabled autocomplete="organization"><label for="industry">行业（选填）</label><input id="industry" name="industry" maxlength="80" disabled></div><button id="submit" type="submit">签到</button></form><p id="message" role="status" aria-live="polite"></p><dl id="receipt" hidden></dl><small>资料仅用于本场报名与签到。号码有误请找工作人员。</small></section></main><script>
   const form=document.querySelector('#form'), fields=document.querySelector('#fields'), button=document.querySelector('#submit'), msg=document.querySelector('#message'), phone=document.querySelector('#phone');
   const key=new URLSearchParams(location.hash.slice(1)).get('k'); if(!key){msg.textContent='请扫描现场的签到二维码。';button.disabled=true;}
   let action='checkin'; function toggle(walk){action=walk?'walkin':'checkin';fields.hidden=!walk;for(const e of fields.querySelectorAll('input')){e.disabled=!walk;e.required=walk&&e.name!=='industry';}button.textContent=walk?'现场报名并签到':'签到';}

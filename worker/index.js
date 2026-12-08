@@ -31,7 +31,7 @@ export default { async fetch(request, env, ctx) {
 
 async function route(request, env, ctx) {
   const url = new URL(request.url), path=url.pathname;
-  if ([CHECKIN_PATH, CHECKIN_PATH+'/'].includes(path) && request.method==='GET') return workshopCheckinPage();
+  if ([CHECKIN_PATH, CHECKIN_PATH+'/'].includes(path) && request.method==='GET') return workshopCheckinPage(new URL(request.url).searchParams.get('cohort'));
   if (path===CHECKIN_API) return workshopCheckin(request,env);
   if (request.method==='GET' && [ONLINE_PATH,ONLINE_PATH+'/'].includes(path)) return html(onlineClassPage(),noindex,"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
   if (request.method==='POST' && path===ONLINE_API) {

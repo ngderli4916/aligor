@@ -106,7 +106,9 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;opacity:.12;mi
     return;
   }
   var q=qrcode(0,'M');
-  q.addData('https://aligorvibe.com/workshop-checkin#k='+m[1]);
+  var dec08=new URLSearchParams(location.search).get('cohort')==='2026-12-08';
+  if(dec08) document.querySelector('figcaption').textContent='12 月 8 日 · 扫我签到';
+  q.addData('https://aligorvibe.com/workshop-checkin'+(dec08?'?cohort=2026-12-08':'')+'#k='+m[1]);
   q.make();
   box.innerHTML=q.createSvgTag({cellSize:8,margin:0,scalable:true});
 })();
