@@ -5,12 +5,12 @@ export const REGIONS = ['JOHOR', 'SELANGOR', 'PENANG'];
 // Class sessions offered on the sign-up page. Each registration stores `region` (KL is stored as SELANGOR) and the
 // chosen `session_code`. Rows saved before session_code existed have it NULL and fall back to the region's first session.
 export const CLASS_SESSIONS = [
-  { code: 'KL-1205', region: 'SELANGOR', city: 'KL', date: '12 月 5 日', day: '星期六', time: '9AM–6PM', place: 'Cosmic Dao Mastery（Seri Kembangan）', venue: { address: '41-3, Jalan BS 4/1, Taman Bukit Serdang, 43300 Seri Kembangan, Selangor.', directions: '余记粥品楼梯旁上楼，Just Beauty 楼上', maps: 'https://maps.app.goo.gl/RkgM3fZcGcESm3fX9', waze: 'https://waze.com/ul/hw2834mb0s' } },
-  { code: 'JB-1213', region: 'JOHOR', city: 'JB', date: '12 月 13 日', day: '星期天', time: '9AM–6PM', place: 'Skudai, Johor' },
   { code: 'JB-1227', region: 'JOHOR', city: 'JB', date: '12 月 27 日', day: '星期天', time: '9AM–6PM', place: 'Skudai, Johor' },
 ];
 const ARCHIVED_CLASS_SESSIONS = [
   { code: 'KL-1129', region: 'SELANGOR', city: 'KL', date: '11 月 29 日', day: '星期天', time: '9AM–7PM', place: 'Kuala Lumpur（Cheras）' },
+  { code: 'KL-1205', region: 'SELANGOR', city: 'KL', date: '12 月 5 日', day: '星期六', time: '9AM–6PM', place: 'Cosmic Dao Mastery（Seri Kembangan）', venue: { address: '41-3, Jalan BS 4/1, Taman Bukit Serdang, 43300 Seri Kembangan, Selangor.', directions: '余记粥品楼梯旁上楼，Just Beauty 楼上', maps: 'https://maps.app.goo.gl/RkgM3fZcGcESm3fX9', waze: 'https://waze.com/ul/hw2834mb0s' } },
+  { code: 'JB-1213', region: 'JOHOR', city: 'JB', date: '12 月 13 日', day: '星期天', time: '9AM–6PM', place: 'Skudai, Johor' },
 ];
 export const findSession = (region, code) => CLASS_SESSIONS.find(x => x.code === code) || ARCHIVED_CLASS_SESSIONS.find(x => x.code === code) || ARCHIVED_CLASS_SESSIONS.find(x => x.region === region) || CLASS_SESSIONS.find(x => x.region === region);
 export const sessionLabel = (region, code) => { const s = findSession(region, code); return s ? `${s.city} · ${s.date}（${s.day}）· ${s.place}` : region; };

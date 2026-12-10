@@ -150,7 +150,7 @@ test('10. Telegram success: one message, exact content, secrets only from env', 
   const tg = calls.filter(c => c.url.includes('api.telegram.org')); assert.equal(tg.length, 1);
   assert.ok(tg[0].url.endsWith(`/bot${TG}/sendMessage`)); assert.equal(tg[0].body.chat_id, CHAT);
   const t = tg[0].body.text;
-  for (const s of ['新的 Aligor 一天课程报名', '#AICL00001', '60167871902', 'JOHOR', '两个人 · 共用一台电脑', '2 人／1 台', 'Siti &lt;b&gt;', '60123456789', '原价：RM1198', '优惠：RM599', '应付：RM599', '场次：JB · 12 月 13 日', '等待付款', 'https://aligor.test/4916']) assert.ok(t.includes(s), s);
+  for (const s of ['新的 Aligor 一天课程报名', '#AICL00001', '60167871902', 'JOHOR', '两个人 · 共用一台电脑', '2 人／1 台', 'Siti &lt;b&gt;', '60123456789', '原价：RM1198', '优惠：RM599', '应付：RM599', '场次：JB · 12 月 27 日', '等待付款', 'https://aligor.test/4916']) assert.ok(t.includes(s), s);
   assert.ok(!t.includes('/payment') && !t.includes(TG));
   assert.equal(row(env).telegram_notification_status, 'sent');
 });
@@ -311,13 +311,8 @@ test('21. countdown: no PROMO_ENDS_AT means no countdown and the discount stays'
 
 test('22. registration page shows the class date and place', async () => {
   const page = await (await call(makeEnv(), 'GET', '/classregister', undefined)).text();
-  assert.deepEqual([...page.matchAll(/data-session="([A-Z]+-\d+)"/g)].map(m => m[1]), ['KL-1205','JB-1213','JB-1227']);
-  assert.match(page, /12 月 5 日（星期六）<\/h3><span class="original">9AM–6PM · Cosmic Dao Mastery（Seri Kembangan）/);
-  assert.doesNotMatch(page, /Cheras/);
-  assert.deepEqual([...page.matchAll(/data-venue-for="([A-Z]+-\d+)"/g)].map(m => m[1]), ['KL-1205']);
-  for (const text of ['41-3, Jalan BS 4/1, Taman Bukit Serdang, 43300 Seri Kembangan, Selangor.', '余记粥品楼梯旁上楼，Just Beauty 楼上', 'https://maps.app.goo.gl/RkgM3fZcGcESm3fX9', 'https://waze.com/ul/hw2834mb0s']) assert.ok(page.includes(text));
-  assert.doesNotMatch(page, /11 月 29 日|KL-1129/);
-  assert.match(page, /12 月 13 日（星期天）/);
+  assert.deepEqual([...page.matchAll(/data-session="([A-Z]+-\d+)"/g)].map(m => m[1]), ['JB-1227']);
+  assert.doesNotMatch(page, /12 月 (5|13) 日|KL-1205|JB-1213|11 月 29 日|两个日期|Cheras|Seri Kembangan/);
   assert.match(page, /12 月 27 日（星期天）/);
   assert.ok(page.includes('.package.session .tag{font:900 22px/1'), 'JB and KL labels use the larger city style');
 });
@@ -361,7 +356,7 @@ test('region is no longer asked: a registration without it is saved as JOHOR', a
   assert.ok(!page.includes('id="region"') && !page.includes('上课地区') && !page.includes('请选择上课地区') && !page.includes('电话、地区'));
 });
 
-test('JB has two dates: the chosen session is saved, shown to Adrian and in the admin list', async () => {
+test('Only JB-1227 accepts a dated signup; archived sessions retain their labels', async () => {
   const env = makeEnv();
   const res = await call(env, 'POST', '/api/classregister', base({ region: undefined, session: 'JB-1227' }));
   assert.equal(res.status, 201);
@@ -369,12 +364,14 @@ test('JB has two dates: the chosen session is saved, shown to Adrian and in the 
   const notice = buildClassNotification(row(env), env);
   assert.ok(notice.includes('场次：JB · 12 月 27 日（星期天）'), notice);
   assert.equal(adminRow(row(env)).session_label, 'JB · 12 月 27 日（星期天）· Skudai, Johor');
-  const kl = await call(env, 'POST', '/api/classregister', base({ phone: '0161234567', region: undefined, session: 'KL-1205' }));
-  assert.equal(kl.status, 201);
-  assert.equal(env.DB.raw.prepare('SELECT region, session_code FROM class_registrations WHERE id=2').get().region, 'SELANGOR');
-  const klRow = env.DB.raw.prepare('SELECT * FROM class_registrations WHERE id=2').get();
-  assert.equal(klRow.session_code, 'KL-1205');
-  assert.match(buildClassNotification(klRow,env), /场次：KL · 12 月 5 日（星期六）/);
+  for (const session of ['JB-1213', 'KL-1205']) {
+    const rejected = await call(env, 'POST', '/api/classregister', base({ phone: '0161234567', session }));
+    assert.equal(rejected.status, 400);
+    assert.match(await rejected.text(), /请选择上课场次/);
+  }
+  assert.equal(env.DB.raw.prepare('SELECT count(*) AS n FROM class_registrations').get().n, 1);
+  assert.equal(sessionLabel('JOHOR','JB-1213'), 'JB · 12 月 13 日（星期天）· Skudai, Johor');
+  assert.equal(sessionLabel('SELANGOR','KL-1205'), 'KL · 12 月 5 日（星期六）· Cosmic Dao Mastery（Seri Kembangan）');
   assert.equal(sessionLabel('SELANGOR','KL-1129'), 'KL · 11 月 29 日（星期天）· Kuala Lumpur（Cheras）');
   assert.equal((await call(env,'POST','/api/classregister',base({phone:'0168888888',session:'KL-1129'}))).status,400);
   assert.equal((await call(env, 'POST', '/api/classregister', base({ phone: '0169999999', session: 'JB-0101' }))).status, 400);
@@ -383,7 +380,7 @@ test('JB has two dates: the chosen session is saved, shown to Adrian and in the 
 test('old pages that send only region get that region\'s first session; old rows without a session still get a label', async () => {
   const env = makeEnv();
   assert.equal((await register(env, { region: 'JOHOR' })).res.status, 201);
-  assert.equal(row(env).session_code, 'JB-1213');
+  assert.equal(row(env).session_code, 'JB-1227');
   assert.equal(sessionLabel('JOHOR', null), 'JB · 12 月 13 日（星期天）· Skudai, Johor');
   assert.equal(sessionLabel('PENANG', null), 'PENANG');
 });
