@@ -1,10 +1,10 @@
-import { PARTNER_TWO_DAY_BANK, legacyTwoDayWhatsApp, partnerTwoDayReference, partnerTwoDayPageResponse, renderPartnerTwoDay } from './partner-two-day.js';
+import { PARTNER_JANUARY_SCHEDULE, PARTNER_TWO_DAY_BANK, legacyTwoDayWhatsApp, partnerTwoDayReference, partnerTwoDayPageResponse, renderPartnerTwoDay } from './partner-two-day.js';
 
 export const JAN06_SELECTOR = '2026-12-08';
 export const JAN06_API = '/api/2days-botsclass/jan06/registrations';
 const action = `${JAN06_API}?cohort=${JAN06_SELECTOR}`;
 const sevenDays = 7 * 24 * 60 * 60 * 1000;
-const courseDay = Date.parse('2027-01-06T00:00:00+08:00');
+const courseDay = Date.parse(PARTNER_JANUARY_SCHEDULE.start);
 const fees = Object.freeze({1:3000,2:3000});
 const unavailable = '报名暂未开放。';
 const headers = {'cache-control':'no-store, private','x-robots-tag':'noindex, nofollow','referrer-policy':'same-origin','x-content-type-options':'nosniff'};

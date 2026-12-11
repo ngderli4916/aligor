@@ -33,7 +33,9 @@ test('January selector fails closed without configuration, and unsupported selec
   const response=await send(env,path+selector);
   assert.equal(response.status,503);
   const page=await response.text();
-  assert.match(page,/2027 年 1 月 6–7 日/);
+  assert.match(page,/2027 年 1 月 13–14 日（星期三、四）/);
+  assert.match(page,/2027 年 1 月 13–14 日<small>星期三、四/);
+  assert.doesNotMatch(page,/2027 年 1 月 6–7 日/);
   assert.doesNotMatch(page,/RM3,000|37900006808|12 月 9/);
   for(const query of ['?cohort=', '?cohort=unknown',selector+'&cohort=2026-12-08']) assert.equal((await send(env,path+query)).status,404);
   assert.equal((await send(env,api,form)).status,404);
@@ -118,7 +120,7 @@ test('January dispatch is reference-only and only after a successful insert',asy
   assert.equal((await send(env,lookup,{reference})).status,401);
   const e=await send(env,lookup,{reference},{authorization:'Bearer synthetic-key'});
   assert.equal(e.status,200);const msg=await e.json();assert.deepEqual(Object.keys(msg).sort(),['createdAt','partner','reference']);
-  assert.match(msg.partner,/2027 年 1 月 6–7 日/);assert.ok(msg.partner.includes('#'+reference.replace('-','')));assert.match(msg.partner,/报名人：Synthetic\nWhatsApp：\+60100000148\nhttps:\/\/wa\.me\/60100000148/);assert.doesNotMatch(msg.partner,/37900006808/);
+  assert.match(msg.partner,/2027 年 1 月 13–14 日/);assert.ok(msg.partner.includes('#'+reference.replace('-','')));assert.match(msg.partner,/报名人：Synthetic\nWhatsApp：\+60100000148\nhttps:\/\/wa\.me\/60100000148/);assert.doesNotMatch(msg.partner,/37900006808/);
 });
 
 
