@@ -16,14 +16,14 @@ const ARCHIVED_CLASS_SESSIONS = [
 export const findSession = (region, code) => CLASS_SESSIONS.find(x => x.code === code) || ARCHIVED_CLASS_SESSIONS.find(x => x.code === code) || ARCHIVED_CLASS_SESSIONS.find(x => x.region === region) || CLASS_SESSIONS.find(x => x.region === region);
 export const sessionLabel = (region, code) => { const s = findSession(region, code); return s ? `${s.city} · ${s.date}（${s.day}）· ${s.place}` : region; };
 // Server-side source of truth. Amounts are whole RM integers; the browser never supplies them.
-// original/discount/final are the advertised prices. PROMO_ENDS_AT controls only the on-page urgency countdown; pricing stays unchanged after it ends.
+// original/discount/final are the advertised prices while the offer applies.
 export const PACKAGES = {
   solo_1pc: { title: '一个人 · 一台电脑', participants: 1, computers: 1, original: 799, discount: 300, final: 499 },
   pair_1pc: { title: '两个人 · 共用一台电脑', participants: 2, computers: 1, original: 1198, discount: 599, final: 599 },
   pair_2pc: { title: '两个人 · 各带一台电脑', participants: 2, computers: 2, original: 1598, discount: 699, final: 899 },
 };
 
-// PROMO_ENDS_AT (ISO time, set in wrangler.jsonc). It controls only the countdown display, never the amount charged.
+// PROMO_ENDS_AT is the exclusive cutoff for the countdown and new discounted orders.
 export function promoState(env, now = Date.now()) {
   const raw = String(env?.PROMO_ENDS_AT || '').trim();
   const endsAt = raw ? Date.parse(raw) : NaN;
@@ -32,6 +32,7 @@ export function promoState(env, now = Date.now()) {
 }
 export function priceFor(env, code, now = Date.now()) {
   const p = PACKAGES[code];
+  if (!promoState(env, now).active) return { original: p.original, discount: 0, final: p.original };
   return { original: p.original, discount: p.discount, final: p.final };
 }
 export function currentPackages(env, now = Date.now()) {

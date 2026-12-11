@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import fs from 'node:fs';
 import worker from '../index.js';
-import { normalizeClassPhone, CLASS_SCHEMA, buildClassNotification, adminRow, sessionLabel } from '../classreg.js';
+import { normalizeClassPhone, CLASS_SCHEMA, buildClassNotification, adminRow, sessionLabel, priceFor } from '../classreg.js';
 
 function makeDb() {
   const db = new DatabaseSync(':memory:');
@@ -292,14 +292,32 @@ test('19. countdown: before the deadline the discount applies and the page shows
   assert.equal(json.amount, 899); assert.equal(row(env).original_amount, 1598); assert.equal(row(env).discount_amount, 699);
 });
 
-test('20. countdown: after the deadline it disappears but discounted pricing stays unchanged', async () => {
-  const env = makeEnv({ PROMO_ENDS_AT: new Date(Date.now() - 1000).toISOString() });
+test('20. at midnight new orders switch to original prices and existing orders are unchanged', async () => {
+  const boundary = { PROMO_ENDS_AT: '2026-12-12T00:00:00+08:00' };
+  const midnight = Date.parse(boundary.PROMO_ENDS_AT);
+  for (const [code, discount, original] of [['solo_1pc',499,799],['pair_1pc',599,1198],['pair_2pc',899,1598]]) {
+    assert.equal(priceFor(boundary, code, midnight - 1).final, discount);
+    assert.deepEqual(priceFor(boundary, code, midnight), { original, discount: 0, final: original });
+  }
+  const env = makeEnv({ PROMO_ENDS_AT: new Date(Date.now() + 3600e3).toISOString(), SHOPIFY_DOMAIN: 'shop.test.myshopify.com', SHOPIFY_STOREFRONT_TOKEN: 'sf-public-token' });
+  const old = await register(env, { phone: '0162000002' });
+  assert.equal(old.json.amount, 499);
+  env.PROMO_ENDS_AT = new Date(Date.now() - 1000).toISOString();
   const page = await (await call(env, 'GET', '/classregister', undefined)).text();
-  assert.ok(!page.includes('id="promo"') && !page.includes('class="deal"') && !page.includes('已经结束') && page.includes('<del>RM799</del>'));
-  const a = await register(env, { amount: 699, final_amount: 699 }); assert.equal(a.json.amount, 499);
-  const b = await register(env, { phone: '0162000001', package: 'pair_1pc', second_name: 'Siti', second_phone: '0123456789' }); assert.equal(b.json.amount, 599);
-  const r = row(env, 2); assert.deepEqual([r.original_amount, r.discount_amount, r.final_amount], [1198, 599, 599]);
-  assert.ok((await (await call(env, 'GET', `/payment?t=${tokenOf(a.json)}`, undefined)).text()).includes('RM499'));
+  assert.doesNotMatch(page, /id="promo"|class="deal"|<del>|锁定今天的折扣价|RM499|RM899/);
+  assert.match(page, /RM799/);
+  assert.match(page, /RM1598/);
+  const a = await register(env, { amount: 499, final_amount: 499 }); assert.equal(a.json.amount, 799);
+  const b = await register(env, { phone: '0162000001', session: 'KL-0116', package: 'pair_2pc', second_name: 'Siti', second_phone: '0123456789' }); assert.equal(b.json.amount, 1598);
+  const r = row(env, 3); assert.deepEqual([r.original_amount, r.discount_amount, r.final_amount], [1598, 0, 1598]);
+  const payment = async j => (await call(env, 'GET', `/payment?t=${tokenOf(j)}`, undefined)).text();
+  assert.match(await payment(a.json), /class="amount">RM799/);
+  assert.doesNotMatch(await payment(a.json), /id="cardbtn"|RM499/);
+  assert.match(await payment(old.json), /class="amount">RM499/);
+  assert.match(await payment(old.json), /id="cardbtn"/);
+  const retry = await register(env, { phone: '0162000002', idempotency_key: row(env).idempotency_key });
+  assert.equal(retry.json.order_id, old.json.order_id);
+  assert.equal(retry.json.amount, 499);
 });
 
 test('21. countdown: no PROMO_ENDS_AT means no countdown and the discount stays', async () => {

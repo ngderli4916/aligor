@@ -86,7 +86,7 @@ function pickSession(c){if(!SL[c])return;session=c;$$('#sessions .package').forE
 $$('#sessions .package').forEach(el=>el.addEventListener('click',()=>pickSession(el.dataset.session)));
 {const c=(params.get('city')||'').toUpperCase(),m=Object.keys(CITY).filter(k=>CITY[k]===c);if(m.length===1)pickSession(m[0])}
 const promo=$('#promo');if(promo){const end=Number(promo.dataset.end),off=Number(promo.dataset.now)-Date.now(),els=$$('.cd'),p2=n=>String(n).padStart(2,'0');
-const tick=()=>{const left=Math.max(0,Math.floor((end-(Date.now()+off))/1000));const tx=p2(Math.floor(left/3600))+':'+p2(Math.floor(left%3600/60))+':'+p2(left%60);els.forEach(e=>e.textContent=tx);if(left===0){clearInterval(t);location.reload()}};const t=setInterval(tick,1000);tick()}
+const tick=()=>{const left=Math.max(0,Math.ceil((end-(Date.now()+off))/1000));const tx=p2(Math.floor(left/3600))+':'+p2(Math.floor(left%3600/60))+':'+p2(left%60);els.forEach(e=>e.textContent=tx);if(left===0){clearInterval(t);location.reload()}};const t=setInterval(tick,1000);tick()}
 const phoneOk=v=>{const raw=v.trim();if(!/^\\+?[\\d\\s\\-()]+$/.test(raw))return false;const d=raw.replace(/\\D/g,'');const n=raw.startsWith('+')||d.startsWith('60')?d:d.startsWith('0')?'60'+d.slice(1):'';return /^601\\d{8,9}$/.test(n)};
 const uuid=()=>crypto.randomUUID?crypto.randomUUID().replace(/-/g,''):Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
 function fail(m){err.textContent=m;err.classList.add('show');btn.disabled=false;btn.textContent=LABEL;err.scrollIntoView({block:'center',behavior:'smooth'})}
@@ -105,7 +105,7 @@ $('#rOrder').textContent=out.order_id;$('#rAmount').textContent='RM'+out.amount;
 
 function dealBox(promo, prices) {
   if (!promo?.enabled || !promo.active) return '';
-  return `<div class="deal"><span class="tagline">今晚报名　·　倒数中</span><div class="deal-cd"><span>今晚报名倒计时</span><b class="cd">--:--:--</b></div><p>今晚 12AM 前完成报名，<b>优先保留上课名额。</b></p></div>`;
+  return `<div class="deal"><span class="tagline">今晚报名　·　倒数中</span><div class="deal-cd"><span>今晚报名倒计时</span><b class="cd">--:--:--</b></div><p>今晚 12AM 前提交报名可享折扣，<b>之后恢复原价，仍可报名。</b></p></div>`;
 }
 
 function promoBar(promo) {
@@ -131,7 +131,9 @@ export function paymentPage(view, token, waNumber = '60167871902', shop = {}) {
   const banner = s === 'payment_confirmed' ? '<div class="notice ok">付款已由 Aligor 核对确认。谢谢你！上课日期与地点，会在报名后第二天或第三天通知。</div>'
     : s === 'payment_submitted' ? '<div class="notice">已收到你的付款通知。请记得 WhatsApp 把付款收据发给我们，核对到账后会再通知你。</div>'
     : s === 'payment_rejected' ? '<div class="notice bad">你提交的付款资料我们暂时对不上。请检查后重新付款，再按“我已完成付款”，并 WhatsApp 我们。</div>' : '';
-  const variant = SHOPIFY_VARIANTS[view.package_code];
+  // These Shopify variants are for the discounted totals only. A full-price order
+  // must not offer a checkout that charges less than its stored amount.
+  const variant = view.amount === PACKAGES[view.package_code]?.final ? SHOPIFY_VARIANTS[view.package_code] : undefined;
   const cardOn = !done && !!(shop.domain && shop.token && variant);
   const cardBlock = cardOn ? `<div class="cardpay" id="cardpay" hidden><h3>或使用信用卡付款</h3><p class="hint" style="margin:0">按下后会去 Shopify 的安全付款页，只需要填信用卡资料，不用重新填报名资料。金额：<b>RM${view.amount}</b>。</p><button class="cbtn" type="button" id="cardbtn">用信用卡付款 RM${view.amount} →</button><p class="err" id="cerr" role="alert"></p></div>` : '';
   const form = done ? '' : `<div class="err" id="err" role="alert"></div><button class="btn gold" style="width:100%;margin-top:14px" id="go" type="button">我已完成付款</button><p class="hint">付款后按这个按钮，会打开 WhatsApp：请把付款收据发给我们，我们核对后确认。</p><a class="btn" style="width:100%;margin-top:10px" id="wa" href="${h(waUrl)}">WhatsApp 发付款收据给 Adrian</a>`;
