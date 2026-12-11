@@ -46,8 +46,8 @@ test('deadline 2026-12-07 11:59PM +08: server rejects and page shows 报名已�
   const boundary=setup();assert.equal((await post(boundary.env,payload,BEFORE)).status,200);assert.equal(boundary.inserts.length,1);
   assert.match(renderPartnerTwoDay(partnerTwoDayState(boundary.env,BEFORE)),new RegExp('const DEADLINE='+AFTER+','));
   const {env,inserts}=setup();const r=await post(env,payload,AFTER);assert.equal(r.status,410);assert.equal((await r.json()).closed,true);assert.equal(inserts.length,0);
-  const page=await worker.fetch(new Request(url+'/2days-botsclass/'),setup({PARTNER_TWO_DAY_DEADLINE:'2020-01-01T00:00:00+08:00'}).env);const html=await page.text();
-  assert.match(html,/报名已截止/);assert.doesNotMatch(html,/<form/);assert.doesNotMatch(html,/<dialog/);
+  const page=await worker.fetch(new Request(url+'/2days-botsclass/'),setup({PARTNER_TWO_DAY_DEADLINE:'2020-01-01T00:00:00+08:00'}).env);
+  assert.equal(page.status,302);assert.equal(page.headers.get('location'),'https://mayanlabs.app/register-2days/');
 });
 test('rejects stale amount, invalid fields, cross-origin, oversized body',async()=>{
   const {env,inserts}=setup();
@@ -59,7 +59,7 @@ test('rejects stale amount, invalid fields, cross-origin, oversized body',async(
 });
 test('missing dedicated binding fails closed; old reservation endpoint retired',async()=>{
   const {env}=setup({PARTNER_TWO_DAY_DB:undefined,PARTNER_TWO_DAY_DEADLINE:'2099-01-01T00:00:00Z'});
-  const html=await (await worker.fetch(new Request(url+'/2days-botsclass/'),env)).text();assert.match(html,/暂未开放/);assert.doesNotMatch(html,/<form/);
+  assert.equal((await worker.fetch(new Request(url+'/2days-botsclass/'),env)).status,302);
   const old=await worker.fetch(new Request(url+'/api/2days-botsclass/reservations',{method:'POST',headers:{origin:url,'content-type':'application/json'},body:'{}'}),setup().env);
   assert.equal(old.status,410);
 });

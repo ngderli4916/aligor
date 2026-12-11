@@ -39,14 +39,16 @@ async function route(request, env, ctx) {
     const result=await verifyOnlineClass(request,env);
     return json(result.body,result.status,noindex);
   }
+  const MAYAN_TWO_DAY_SIGNUP='https://mayanlabs.app/register-2days/';
   const twoDaySelector=()=>url.searchParams.getAll('cohort');
   const isJan06=()=>twoDaySelector().length===1 && twoDaySelector()[0]===JAN06_SELECTOR;
-  if (['/2days-botsclass','/2days-botsclass/'].includes(path)) {
-    if (twoDaySelector().length) return isJan06() && ['GET','HEAD'].includes(request.method)?jan06Page(request,env):invalidTwoDayCohort();
-    if (['GET','HEAD'].includes(request.method)) return partnerTwoDayPage(env,request.method);
+  // 2026-12-12 Adrian: two-day sign-ups moved to Mayan Labs. Old addresses send people there; the old January intake is closed.
+  if (['/2days-botsclass','/2days-botsclass/'].includes(path) && ['GET','HEAD'].includes(request.method)) {
+    return new Response(null,{status:302,headers:{Location:MAYAN_TWO_DAY_SIGNUP,'Cache-Control':'no-store','X-Robots-Tag':'noindex'}});
   }
   if (path===JAN06_API) {
     if (!isJan06() || request.method!=='POST') return invalidTwoDayCohort();
+    return json({ok:false,closed:true,message:'报名已搬到 Mayan Labs：'+MAYAN_TWO_DAY_SIGNUP},410,noindex);
     let notice;
     const result=await registerJan06(request,env,row=>{notice=row;});
     if (notice) {
