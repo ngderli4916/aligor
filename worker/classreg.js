@@ -6,6 +6,7 @@ export const REGIONS = ['JOHOR', 'SELANGOR', 'PENANG'];
 // chosen `session_code`. Rows saved before session_code existed have it NULL and fall back to the region's first session.
 export const CLASS_SESSIONS = [
   { code: 'JB-1227', region: 'JOHOR', city: 'JB', date: '12 月 27 日', day: '星期天', time: '9AM–6PM', place: 'Skudai, Johor' },
+  { code: 'KL-0116', region: 'SELANGOR', city: 'KL', date: '2027 年 1 月 16 日', day: '星期六', time: '9AM–6PM', place: '吉隆坡（具体地点待公布）' },
 ];
 const ARCHIVED_CLASS_SESSIONS = [
   { code: 'KL-1129', region: 'SELANGOR', city: 'KL', date: '11 月 29 日', day: '星期天', time: '9AM–7PM', place: 'Kuala Lumpur（Cheras）' },
