@@ -1,7 +1,7 @@
 import { ONLINE_PATH, ONLINE_API, onlineClassPage, verifyOnlineClass, onlineClassCsv } from './online-class.js';
 import { notifyPartnerTwoDay, partnerTwoDayNoticeLookup } from './partner-two-day-notify.js';
-import { partnerTwoDayPage, reservePartnerTwoDay, registerPartnerTwoDay } from './partner-two-day.js';
-import { JAN06_API, JAN06_SELECTOR, invalidTwoDayCohort, jan06Page, registerJan06 } from './partner-two-day-jan06.js';
+import { reservePartnerTwoDay, registerPartnerTwoDay } from './partner-two-day.js';
+import { JAN06_API, JAN06_SELECTOR, invalidTwoDayCohort } from './partner-two-day-jan06.js';
 import { STATUSES, normalizePhone, cleanText, waUrl, csvEscape, htmlEscape, parseBotCommand, MALAYSIA_STATES, HEARD_FROM_OPTIONS, REFERRAL_OPTION, JOB_ROLE_OPTIONS, JOB_ROLE_OTHER } from './lib.js';
 import { recordView, getStats } from './analytics.js';
 import { AI_AGENT_BATCH, AI_AGENT_CURRENT_BATCH, isAiAgentBatch, buildCustomerMessage, buildLeadNotification, leadCode, parseLeadCode, redactSecrets } from './notify.js';
@@ -49,13 +49,6 @@ async function route(request, env, ctx) {
   if (path===JAN06_API) {
     if (!isJan06() || request.method!=='POST') return invalidTwoDayCohort();
     return json({ok:false,closed:true,message:'报名已搬到 Mayan Labs：'+MAYAN_TWO_DAY_SIGNUP},410,noindex);
-    let notice;
-    const result=await registerJan06(request,env,row=>{notice=row;});
-    if (notice) {
-      const delivery=notifyPartnerTwoDay(env,notice,true);
-      if (typeof ctx?.waitUntil==='function') ctx.waitUntil(delivery); else await delivery;
-    }
-    return result;
   }
   if (path==='/api/internal/2days-botsclass/jan06/notice' && request.method==='POST') return partnerTwoDayNoticeLookup(request,env,true);
   if (path==='/api/2days-botsclass/reservations' && request.method==='POST') return reservePartnerTwoDay(request,env);
