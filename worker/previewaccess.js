@@ -29,7 +29,7 @@ export async function verifyPreviewAccess(env, data) {
   catch (error) { return { status: 400, body: { ok: false, error: error.message } }; }
   const batch = String(env.PREVIEW_ACCESS_BATCH || '').trim();
   const joinUrl = String(env.PREVIEW_JOIN_URL || '').trim();
-  if (!batch || !/^https:\/\//i.test(joinUrl)) return { status: 503, body: { ok: false, error: '课程链接暂时还没开放，请稍后再试。' } };
+  if (env.PREVIEW_ACCESS_PAUSED === '1' || !batch || !/^https:\/\//i.test(joinUrl)) return { status: 503, body: { ok: false, error: '课程链接暂时还没开放，请稍后再试。' } };
   let ownerPhone = '';
   try { ownerPhone = normalizePhone(env.PREVIEW_OWNER_PHONE); } catch {}
   if (ownerPhone && phone === ownerPhone) return { status: 200, body: { ok: true, join_url: joinUrl } };
