@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="static-export" content="1">
+<meta name="robots" content="noindex, nofollow">
+<title>JC Creative Studio · Creator Insights</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0d; --panel: #141418; --panel-2: #1b1b20; --line: #26262d; --line-2: #33333b;
+    --text: #f2f2f4; --muted: #8e8e98; --dim: #5d5d66; --accent: #f2e600; --accent-bg: rgba(242, 230, 0, .07);
+    --sans: "Geist", -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--bg); }
+  body { margin: 0; color: var(--text); font: 15px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
+  a { color: inherit; text-decoration: none; }
+  button { font: inherit; color: inherit; }
+
+  /* 顶部导航 */
+  .nav { position: sticky; top: 0; z-index: 10; background: rgba(10, 10, 13, .82); backdrop-filter: blur(12px);
+         border-bottom: 1px solid var(--line); }
+  .nav-in { max-width: 1180px; margin: 0 auto; height: 60px; padding: 0 28px; display: flex; align-items: center; gap: 28px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 16px; letter-spacing: .2px; }
+  .brand-mark { width: 26px; height: 26px; border-radius: 7px; background: var(--accent); color: #0a0a0d;
+                display: grid; place-items: center; font: 700 12px var(--mono); }
+  .links { display: flex; gap: 26px; margin: 0 auto; }
+  .links a { color: var(--muted); font-size: 14px; transition: color .15s; }
+  .links a:hover { color: var(--text); }
+  .links a.on { color: var(--accent); }
+  .local-tag { font: 12px var(--mono); color: var(--dim); border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px; }
+
+  main { max-width: 1180px; margin: 0 auto; padding: 40px 28px 96px; }
+
+  /* 页首 */
+  .pill { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line-2); border-radius: 999px;
+          padding: 3px 12px; font-size: 12px; color: var(--muted); }
+  .pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+  h1 { font-size: clamp(32px, 4.4vw, 46px); line-height: 1.12; letter-spacing: -.8px; margin: 18px 0 14px; font-weight: 700; max-width: 760px; }
+  h1 em { font-style: normal; color: var(--accent); }
+  .lede { color: var(--muted); font-size: 16.5px; max-width: 600px; margin: 0 0 14px; }
+  .meta { color: var(--muted); font-size: 12.5px; margin: 6px 0; }
+  .meta b { color: var(--text); font-weight: 500; }
+
+  /* 平台筛选 */
+  .tabs { display: flex; gap: 4px; padding: 5px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel);
+          margin: 28px 0 30px; flex-wrap: wrap; }
+  .tab { display: inline-flex; align-items: center; gap: 8px; border: 1px solid transparent; background: none; cursor: pointer;
+         border-radius: 9px; padding: 7px 13px; font-size: 13.5px; color: var(--muted); transition: color .15s, background .15s; }
+  .tab:hover { color: var(--text); }
+  .tab.on { background: var(--panel-2); border-color: var(--line-2); color: var(--text); }
+  .tab svg { width: 15px; height: 15px; }
+
+  /* 大数字 */
+  .hero-stats { display: grid; grid-template-columns: 1fr auto; gap: 24px; align-items: end; margin-bottom: 28px; }
+  .label { color: var(--muted); font-size: 13px; }
+  .big { font-size: clamp(44px, 7vw, 76px); font-weight: 600; letter-spacing: -2px; line-height: 1.05; margin: 8px 0 6px;
+         font-variant-numeric: tabular-nums; }
+  .sub { color: var(--muted); font-size: 12px; }
+  .side-stats { text-align: right; display: grid; gap: 22px; }
+  .side-stats .n { font-size: 30px; font-weight: 600; letter-spacing: -.6px; font-variant-numeric: tabular-nums; }
+
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 22px; }
+  .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 16px; }
+  .card-title { font-size: 14px; font-weight: 500; }
+  .card-sub { color: var(--muted); font-size: 13px; }
+  .seg { display: flex; gap: 2px; align-items: center; }
+  .seg button { background: none; border: 1px solid transparent; border-radius: 8px; padding: 4px 10px; font-size: 12.5px;
+                color: var(--muted); cursor: pointer; }
+  .seg button.on { border-color: var(--line-2); background: var(--panel-2); color: var(--text); }
+  .seg a { color: var(--muted); font-size: 12.5px; margin-left: 8px; }
+  .seg a:hover { color: var(--text); }
+
+  .two { display: grid; grid-template-columns: 1.55fr 1fr; gap: 18px; align-items: start; }
+
+  /* 排行表 */
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font: 500 11px var(--mono); letter-spacing: .6px; color: var(--muted); padding: 0 12px 10px; text-transform: uppercase; }
+  th.r, td.r { text-align: right; }
+  td { padding: 10px 12px; border-top: 1px solid transparent; }
+  tbody tr { cursor: pointer; transition: background .15s; }
+  tbody tr:hover { background: var(--panel-2); }
+  tbody tr.first { background: var(--accent-bg); }
+  tbody tr td:first-child { border-radius: 10px 0 0 10px; } tbody tr td:last-child { border-radius: 0 10px 10px 0; }
+  .rk { font: 500 13px var(--mono); color: var(--dim); width: 40px; }
+  tr.first .rk { color: var(--accent); }
+  .who { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .who span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .av { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; background: var(--panel-2); flex: none; }
+  .mono { font: 15px var(--mono); font-variant-numeric: tabular-nums; }
+  .mono.dim { color: var(--muted); font-size: 13.5px; }
+  .warn { color: #ff6b6b; font-size: 11px; margin-left: 6px; }
+  .empty { color: var(--muted); padding: 34px; text-align: center; border: 1px dashed var(--line-2); border-radius: 12px; }
+
+  /* 平台分布 */
+  .pf { border: 1px solid var(--line); border-radius: 12px; padding: 12px 12px 10px; margin-bottom: 10px; }
+  .pf-top { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+  .pf-icon { width: 26px; height: 26px; border-radius: 7px; border: 1px solid var(--line-2); display: grid; place-items: center; }
+  .pf-icon svg { width: 14px; height: 14px; }
+  .pf-top .mono { margin-left: auto; font-size: 14px; }
+  .bar { height: 3px; background: var(--line); border-radius: 2px; margin: 10px 0 8px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--dim); border-radius: 2px; }
+  .pf-foot { text-align: right; font: 12px var(--mono); color: var(--muted); }
+
+  /* 三格统计 */
+  .stat3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 18px; }
+  .stat3 .card .n { font-size: 30px; font-weight: 600; margin: 6px 0 2px; letter-spacing: -.5px; font-variant-numeric: tabular-nums; }
+
+  /* 热门内容 */
+  .content-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .ct { position: relative; aspect-ratio: 9 / 16; border-radius: 14px; overflow: hidden; background: var(--panel-2);
+        border: 1px solid var(--line); display: block; }
+  .ct img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .4s; }
+  .ct:hover img { transform: scale(1.03); }
+  .ct::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgba(0,0,0,.85) 0%, rgba(0,0,0,0) 45%); }
+  .ct-rank { position: absolute; top: 10px; left: 10px; z-index: 1; width: 26px; height: 26px; border-radius: 50%;
+             background: rgba(0,0,0,.7); font: 500 11px var(--mono); display: grid; place-items: center; }
+  .ct:first-child .ct-rank { background: var(--accent); color: #0a0a0d; }
+  .ct-plat { position: absolute; top: 10px; right: 10px; z-index: 1; width: 26px; height: 26px; border-radius: 50%;
+             background: rgba(0,0,0,.7); display: grid; place-items: center; }
+  .ct-plat svg { width: 13px; height: 13px; }
+  .ct-info { position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 1; }
+  .ct-info .v { font: 500 20px var(--mono); }
+  .ct-info .s { color: #b9b9c2; font-size: 12px; }
+
+  /* 创作者页 */
+  .back { background: none; border: 1px solid var(--line-2); border-radius: 9px; padding: 6px 14px; cursor: pointer; color: var(--muted); }
+  .back:hover { color: var(--text); }
+  .profile { display: flex; align-items: center; gap: 18px; margin: 26px 0 26px; }
+  .profile .av { width: 72px; height: 72px; }
+  .acc-row { display: flex; gap: 22px; flex-wrap: wrap; margin-left: auto; text-align: right; }
+  .acc-row .n { font: 500 18px var(--mono); }
+  .spark { width: 100%; height: 64px; margin: 6px 0 16px; display: block; }
+
+  @media (max-width: 900px) {
+    .two { grid-template-columns: 1fr; }
+    .content-grid { grid-template-columns: repeat(2, 1fr); }
+    .hero-stats { grid-template-columns: 1fr; }
+    .side-stats { text-align: left; grid-template-columns: 1fr 1fr; }
+    .stat3 { grid-template-columns: 1fr; }
+    .links { display: none; }
+    .acc-row { margin-left: 0; text-align: left; }
+  }
+</style>
+</head>
+<body>
+<nav class="nav"><div class="nav-in">
+  <a class="brand" href="#/"><span class="brand-mark">JC</span>JC Creative Studio</a>
+  <div class="links">
+    <a href="#/" data-route="insights">数据总览</a>
+    <a href="#/leaderboard" data-route="leaderboard">排行榜</a>
+  </div>
+  <span class="local-tag">测试版</span>
+</div></nav>
+<main id="app"><div class="empty">载入中…</div></main>
+
+<script>
+const ICON = {
+  all: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg>',
+  facebook: '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 1a7 7 0 0 0-1.1 13.9V10H5.2V8h1.7V6.5c0-1.7 1-2.7 2.6-2.7.8 0 1.5.1 1.5.1v1.7h-.9c-.8 0-1.1.5-1.1 1V8h1.9l-.3 2H9v4.9A7 7 0 0 0 8 1z"/></svg>',
+  instagram: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2" y="2" width="12" height="12" rx="3.5"/><circle cx="8" cy="8" r="2.8"/><circle cx="11.6" cy="4.4" r=".6" fill="currentColor" stroke="none"/></svg>',
+  tiktok: '<svg viewBox="0 0 16 16" fill="currentColor"><path d="M10.6 1.5c.3 1.6 1.3 2.6 2.9 2.8v2.1a5 5 0 0 1-2.9-.9v4.4a3.9 3.9 0 1 1-3.9-3.9h.4v2.2a1.8 1.8 0 1 0 1.3 1.7V1.5h2.2z"/></svg>',
+};
+const PNAME = { all: "全部平台", facebook: "Facebook", instagram: "Instagram", tiktok: "TikTok" };
+const PLATFORMS = ["all", "facebook", "instagram", "tiktok"];
+
+const STATIC = !!document.querySelector('meta[name="static-export"]');
+const MEDIA = STATIC ? "media/" : "/media/";
+const API = {
+  leaderboard: () => STATIC ? "data/leaderboard.json" : "/api/leaderboard",
+  top: () => STATIC ? "data/top-posts.json" : "/api/top-posts?days=7",
+  creator: id => STATIC ? `data/creator-${id}.json` : "/api/creator?id=" + id,
+};
+const state = { data: null, top: null, platform: "all", sort: "views" };
+const $app = document.getElementById("app");
+
+const full = n => n == null ? "–" : Math.round(n).toLocaleString("en-US");
+function short(n) {
+  if (n == null) return "–";
+  if (n >= 1e9) return (n / 1e9).toFixed(1).replace(/\.0$/, "") + "B";
+  if (n >= 1e6) return (n / 1e6).toFixed(1).replace(/\.0$/, "") + "M";
+  if (n >= 1e3) return (n / 1e3).toFixed(1).replace(/\.0$/, "") + "K";
+  return String(n);
+}
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const media = (path, cls) => path ? `<img class="${cls}" src="${MEDIA}${esc(path)}" loading="lazy" alt="">` : `<span class="${cls}"></span>`;
+const sumOf = (xs, k) => xs.reduce((t, x) => t + (x[k] || 0), 0);
+
+// 按平台筛选后的创作者数据
+function creatorsFor(platform) {
+  return state.data.creators.map(c => {
+    const accs = c.accounts.filter(a => platform === "all" || a.platform === platform);
+    if (!accs.length) return null;
+    const main = accs.reduce((m, a) => (a.followers || 0) > (m.followers || 0) ? a : m, accs[0]);
+    return { ...c, accounts: accs, avatar: main.avatar || c.avatar, displayName: main.displayName || c.displayName,
+             followers: sumOf(accs, "followers"), views: sumOf(accs, "views"), engagement: sumOf(accs, "engagement"),
+             failed: accs.some(a => a.lastStatus === "error") };
+  }).filter(Boolean);
+}
+function sorted(list, key) {
+  return [...list].sort((a, b) => (b[key] || 0) - (a[key] || 0));
+}
+
+function updatedLine() {
+  const r = state.data.lastRun;
+  if (!r) return `<p class="meta">还没有抓取记录。运行 <b>python3 scrape.py</b> 开始。</p>`;
+  return `<p class="meta">最近一次抓取 <b>${esc(r.started_at.replace("T", " ").slice(0, 16))}</b> · 成功 ${r.ok_count} · 失败 ${r.fail_count} · 帖子只保留最近 7 天</p>`;
+}
+
+function tabsHtml() {
+  return `<div class="tabs">${PLATFORMS.map(p => `<button class="tab ${state.platform === p ? "on" : ""}" data-p="${p}">${ICON[p]}${PNAME[p]}</button>`).join("")}</div>`;
+}
+
+function tableHtml(list, limit) {
+  if (!list.length) return `<div class="empty">这个平台还没有数据</div>`;
+  const rows = list.slice(0, limit).map((c, i) => `<tr class="${i === 0 ? "first" : ""}" data-id="${c.id}">
+      <td class="rk">${String(i + 1).padStart(2, "0")}</td>
+      <td><div class="who">${media(c.avatar, "av")}<span>${esc(c.displayName)}</span>${c.failed ? '<span class="warn">⚠ 抓取失败</span>' : ""}</div></td>
+      <td class="r mono">${full(c.views)}</td>
+      <td class="r mono dim">${short(c.followers)}</td></tr>`).join("");
+  return `<table><thead><tr><th>#</th><th>创作者</th><th class="r">播放</th><th class="r">粉丝</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+function platformBreakdown() {
+  const byP = {};
+  for (const c of state.data.creators) for (const a of c.accounts) {
+    const p = byP[a.platform] ||= { views: 0, followers: 0 };
+    p.views += a.views || 0; p.followers += a.followers || 0;
+  }
+  const entries = Object.entries(byP).sort((a, b) => b[1].views - a[1].views);
+  const max = Math.max(1, ...entries.map(([, v]) => v.views));
+  return entries.map(([p, v]) => `<div class="pf">
+      <div class="pf-top"><span class="pf-icon">${ICON[p] || ""}</span>${PNAME[p] || p}<span class="mono">${full(v.views)} 播放</span></div>
+      <div class="bar"><i style="width:${Math.max(2, v.views / max * 100)}%"></i></div>
+      <div class="pf-foot">${short(v.followers)} 粉丝</div></div>`).join("") || `<div class="empty">暂无</div>`;
+}
+
+function topContentHtml() {
+  const list = (state.top || []).filter(p => state.platform === "all" || p.platform === state.platform).slice(0, 12);
+  if (!list.length) return `<div class="empty">最近 7 天没有内容</div>`;
+  return `<div class="content-grid">${list.map((p, i) => `<a class="ct" href="${esc(p.url)}" target="_blank" rel="noopener" title="${esc((p.caption || "").slice(0, 100))}">
+      ${p.thumbnail_path ? `<img src="${MEDIA}${esc(p.thumbnail_path)}" loading="lazy" alt="">` : ""}
+      <span class="ct-rank">${String(i + 1).padStart(2, "0")}</span>
+      <span class="ct-plat">${ICON[p.platform] || ""}</span>
+      <div class="ct-info"><div class="v">${short(p.views)}</div><div class="s">播放 · ${esc(p.display_name || p.creator_name)}</div></div></a>`).join("")}</div>`;
+}
+
+function renderInsights() {
+  const list = creatorsFor(state.platform);
+  const views = sumOf(list, "views"), followers = sumOf(list, "followers"), eng = sumOf(list, "engagement");
+  const pname = PNAME[state.platform];
+  $app.innerHTML = `
+    <span class="pill">数据总览</span>
+    <h1>每个客户，每个平台，<em>一页看清。</em></h1>
+    <p class="lede">我们服务的创作者在各平台的真实表现：粉丝、播放、互动，每天自动更新。</p>
+    ${updatedLine()}
+    <p class="meta">追踪 ${state.data.summary.creators} 位创作者 · 合计所有平台的粉丝与播放</p>
+    ${tabsHtml()}
+    <section class="hero-stats">
+      <div><div class="label">总播放</div><div class="big">${full(views)}</div><div class="sub">${pname} · 最近 7 天抓到的内容</div></div>
+      <div class="side-stats">
+        <div><div class="label">总粉丝</div><div class="n">${full(followers)}</div><div class="sub">${pname} · 追踪中</div></div>
+        <div><div class="label">总互动</div><div class="n">${full(eng)}</div><div class="sub">赞、评论与分享</div></div>
+      </div>
+    </section>
+    <section class="two">
+      <div class="card">
+        <div class="card-head"><div><div class="card-title">Top 创作者</div><div class="card-sub">${pname} · 按${state.sort === "views" ? "播放" : "粉丝"}</div></div>
+          <div class="seg"><button data-sort="views" class="${state.sort === "views" ? "on" : ""}">播放</button><button data-sort="followers" class="${state.sort === "followers" ? "on" : ""}">粉丝</button><a href="#/leaderboard">全部 →</a></div></div>
+        ${tableHtml(sorted(list, state.sort), 10)}
+      </div>
+      <div class="card"><div class="card-head"><div><div class="card-title">平台分布</div><div class="card-sub">各平台的播放与粉丝</div></div></div>${platformBreakdown()}</div>
+    </section>`;
+}
+
+function renderLeaderboard() {
+  const list = sorted(creatorsFor(state.platform), "views");
+  const pname = PNAME[state.platform];
+  $app.innerHTML = `
+    <span class="pill">排行榜</span>
+    <h1>JC Creative Studio 打造的<em>创作者排行榜</em></h1>
+    <p class="lede">按播放排序的客户创作者，以及最近 7 天表现最好的内容。全部是自动抓取的真实数据。</p>
+    ${updatedLine()}
+    ${tabsHtml()}
+    <section class="stat3">
+      <div class="card"><div class="label">总粉丝</div><div class="n">${full(sumOf(list, "followers"))}</div><div class="sub">${list.length} 位创作者</div></div>
+      <div class="card"><div class="label">总播放</div><div class="n">${full(sumOf(list, "views"))}</div><div class="sub">最近 7 天的内容</div></div>
+      <div class="card"><div class="label">总互动</div><div class="n">${full(sumOf(list, "engagement"))}</div><div class="sub">赞、评论与分享</div></div>
+    </section>
+    <section class="card" style="margin-bottom:28px">
+      <div class="card-head"><div><div class="card-title">Top 创作者</div><div class="card-sub">${pname} · 按播放</div></div></div>
+      ${tableHtml(list, 999)}
+    </section>
+    <section class="card">
+      <div class="card-head"><div><div class="card-title">热门内容</div><div class="card-sub">最近 7 天播放最高的帖子</div></div></div>
+      ${topContentHtml()}
+    </section>`;
+}
+
+function spark(history) {
+  const pts = history.filter(h => h.followers != null);
+  if (pts.length < 2) return `<p class="meta" style="margin:4px 0 14px">粉丝曲线：每天抓一次，满两天后出现</p>`;
+  const vals = pts.map(p => p.followers), min = Math.min(...vals), max = Math.max(...vals), w = 600, h = 64;
+  const d = pts.map((p, i) => `${(i / (pts.length - 1)) * w},${h - 6 - ((p.followers - min) / ((max - min) || 1)) * (h - 12)}`).join(" ");
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><polyline points="${d}" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`;
+}
+
+async function renderCreator(id) {
+  const res = await fetch(API.creator(id));
+  if (!res.ok) { location.hash = "#/"; return; }
+  const c = await res.json();
+  const head = c.accounts.reduce((m, a) => (a.followers || 0) > (m.followers || 0) ? a : m, c.accounts[0] || {});
+  $app.innerHTML = `<button class="back" onclick="history.back()">← 返回</button>
+    <div class="profile">${media(head.avatar, "av")}<div><h1 style="margin:0;font-size:30px">${esc(head.displayName || c.name)}</h1>
+      <div class="meta">${esc(c.note || "")}</div></div></div>` +
+    c.accounts.map(a => `<section class="card" style="margin-bottom:18px">
+      <div class="card-head" style="align-items:center">
+        <div class="who"><span class="pf-icon">${ICON[a.platform] || ""}</span><div>
+          <div class="card-title">${PNAME[a.platform] || a.platform} · ${a.url ? `<a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.displayName || a.handle)}</a>` : esc(a.displayName || a.handle)}</div>
+          <div class="card-sub">最近抓取 ${esc((a.lastScrapedAt || "未抓取").replace("T", " ").slice(0, 16))}${a.lastStatus === "error" ? ` · <span class="warn">${esc(a.lastError)}</span>` : ""}</div></div></div>
+        <div class="acc-row">
+          <div><div class="n">${short(a.followers)}</div><div class="sub">粉丝</div></div>
+          <div><div class="n">${short(a.postCount)}</div><div class="sub">帖子总数</div></div>
+          <div><div class="n">${short(a.views)}</div><div class="sub">7 天播放</div></div>
+          <div><div class="n">${short(a.engagement)}</div><div class="sub">7 天互动</div></div>
+        </div></div>
+      ${spark(a.history)}
+      ${a.posts.length ? `<div class="content-grid">${a.posts.map((p, i) => `<a class="ct" href="${esc(p.url)}" target="_blank" rel="noopener">
+          ${p.thumbnail_path ? `<img src="${MEDIA}${esc(p.thumbnail_path)}" loading="lazy" alt="">` : ""}
+          <span class="ct-plat">${ICON[a.platform] || ""}</span>
+          <div class="ct-info"><div class="v">${short(p.views)}</div><div class="s">播放 · ♥ ${short(p.likes)} · 💬 ${short(p.comments)}${p.posted_at ? " · " + p.posted_at.slice(5, 10) : ""}</div></div></a>`).join("")}</div>`
+        : `<div class="empty">最近 7 天没有新帖子</div>`}
+    </section>`).join("");
+  window.scrollTo(0, 0);
+}
+
+function bind() {
+  $app.querySelectorAll(".tab").forEach(b => b.onclick = () => { state.platform = b.dataset.p; route(); });
+  $app.querySelectorAll("[data-sort]").forEach(b => b.onclick = () => { state.sort = b.dataset.sort; route(); });
+  $app.querySelectorAll("tbody tr[data-id]").forEach(r => r.onclick = () => { location.hash = "#/creator/" + r.dataset.id; });
+}
+
+async function route() {
+  try {
+    if (!state.data) {
+      const [d, t] = await Promise.all([fetch(API.leaderboard()).then(r => r.json()), fetch(API.top()).then(r => r.json())]);
+      state.data = d; state.top = t;
+    }
+    const h = location.hash;
+    const m = h.match(/^#\/creator\/(\d+)/);
+    document.querySelectorAll(".links a").forEach(a => a.classList.toggle("on",
+      (a.dataset.route === "leaderboard" && h.startsWith("#/leaderboard")) || (a.dataset.route === "insights" && (h === "" || h === "#/"))));
+    if (m) return renderCreator(m[1]);
+    if (h.startsWith("#/leaderboard")) renderLeaderboard(); else renderInsights();
+    bind();
+  } catch (e) {
+    $app.innerHTML = `<div class="empty">载入失败：${esc(e.message)}</div>`;
+  }
+}
+window.addEventListener("hashchange", () => { route(); window.scrollTo(0, 0); });
+route();
+</script>
+</body>
+</html>
