@@ -331,8 +331,11 @@ test('22. registration page shows the class date and place', async () => {
   const page = await (await call(makeEnv(), 'GET', '/classregister', undefined)).text();
   assert.deepEqual([...page.matchAll(/data-session="([A-Z]+-\d+)"/g)].map(m => m[1]), ['KL-0116']);
   assert.doesNotMatch(page, /12 月 (5|13) 日|KL-1205|JB-1213|11 月 29 日|两个日期|Cheras|Seri Kembangan/);
-  assert.match(page, /type="button" id="closedJb"[^>]*>JB · 12 月 27 日 · 已截止报名/);
-  assert.match(page, /12 月 27 日新山场已截止报名/);
+  const closed = page.match(/<div class="package session is-closed" id="closedJb">([\s\S]*?)<\/div>/)?.[1];
+  assert.match(closed, /12 月 27 日（星期天）/);
+  assert.match(closed, /已经截止报名/);
+  assert.doesNotMatch(closed, /<(?:input|button|a)\b|tabindex|data-session/);
+  assert.doesNotMatch(page, /name="session" value="JB-1227"/);
   assert.match(page, /2027 年 1 月 16 日（星期六）<\/h3><span class="original">9AM–6PM · 吉隆坡（具体地点待公布）/);
   assert.ok(page.includes('.package.session .tag{font:900 22px/1'), 'JB and KL labels use the larger city style');
 });
