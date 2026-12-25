@@ -24,7 +24,7 @@ test.beforeEach(() => { calls = []; tgMode = 'ok'; globalThis.fetch = async (url
 test.after(() => { globalThis.fetch = realFetch; });
 
 let n = 0; const key = () => `k${String(++n).padStart(4, '0')}abcdefghijklmnop`;
-const base = (o = {}) => ({ name: 'Ah Test', phone: '0167871902', region: 'JOHOR', package: 'solo_1pc', idempotency_key: key(), ...o });
+const base = (o = {}) => ({ name: 'Ah Test', phone: '0167871902', region: 'SELANGOR', package: 'solo_1pc', idempotency_key: key(), ...o });
 async function call(env, method, path, body, headers = {}) {
   const ctx = { ps: [], waitUntil(p) { this.ps.push(p); } };
   const res = await worker.fetch(new Request(BASE + path, { method, headers: { 'content-type': 'application/json', ...headers }, body: body === undefined ? undefined : JSON.stringify(body) }), env, ctx);
@@ -51,7 +51,7 @@ test('1. phone formats normalise to 60167871902; invalid numbers are rejected', 
 
 test('2. only JOHOR, SELANGOR, PENANG', async () => {
   const env = makeEnv();
-  for (const region of ['JOHOR', 'SELANGOR', 'PENANG', 'penang']) assert.equal((await register(env, { region, phone: `01${Math.floor(10000000 + Math.random() * 89999999)}` })).res.status, 201);
+  for (const region of ['SELANGOR', 'PENANG', 'penang']) assert.equal((await register(env, { region, phone: `01${Math.floor(10000000 + Math.random() * 89999999)}` })).res.status, 201);
   for (const region of ['KL', 'SABAH', 'JOHOR; DROP']) assert.equal((await register(env, { region })).res.status, 400);
 });
 
@@ -150,7 +150,7 @@ test('10. Telegram success: one message, exact content, secrets only from env', 
   const tg = calls.filter(c => c.url.includes('api.telegram.org')); assert.equal(tg.length, 1);
   assert.ok(tg[0].url.endsWith(`/bot${TG}/sendMessage`)); assert.equal(tg[0].body.chat_id, CHAT);
   const t = tg[0].body.text;
-  for (const s of ['新的 Aligor 一天课程报名', '#AICL00001', '60167871902', 'JOHOR', '两个人 · 共用一台电脑', '2 人／1 台', 'Siti &lt;b&gt;', '60123456789', '原价：RM1198', '优惠：RM599', '应付：RM599', '场次：JB · 12 月 27 日', '等待付款', 'https://aligor.test/4916']) assert.ok(t.includes(s), s);
+  for (const s of ['新的 Aligor 一天课程报名', '#AICL00001', '60167871902', 'SELANGOR', '两个人 · 共用一台电脑', '2 人／1 台', 'Siti &lt;b&gt;', '60123456789', '原价：RM1198', '优惠：RM599', '应付：RM599', '场次：KL · 2027 年 1 月 16 日', '等待付款', 'https://aligor.test/4916']) assert.ok(t.includes(s), s);
   assert.ok(!t.includes('/payment') && !t.includes(TG));
   assert.equal(row(env).telegram_notification_status, 'sent');
 });
@@ -182,7 +182,7 @@ test('11b. missing Telegram config is recorded as skipped and can be retried lat
 
 test('13. admin: auth required; list, search, filters, CSV, events; no token leaks', async () => {
   const env = makeEnv();
-  await register(env, { name: 'Alice', phone: '0161111111', region: 'JOHOR' });
+  await register(env, { name: 'Alice', phone: '0161111111', region: 'SELANGOR' });
   await register(env, { name: '=HYPERLINK("x")', phone: '0162222222', region: 'PENANG', package: 'pair_2pc', second_name: 'Bob', second_phone: '0123456789' });
   assert.equal((await call(env, 'GET', '/api/admin/class', undefined)).status, 401);
   assert.equal((await call(env, 'GET', '/api/admin/class/export.csv', undefined)).status, 401);
@@ -329,9 +329,10 @@ test('21. countdown: no PROMO_ENDS_AT means no countdown and the discount stays'
 
 test('22. registration page shows the class date and place', async () => {
   const page = await (await call(makeEnv(), 'GET', '/classregister', undefined)).text();
-  assert.deepEqual([...page.matchAll(/data-session="([A-Z]+-\d+)"/g)].map(m => m[1]), ['JB-1227', 'KL-0116']);
+  assert.deepEqual([...page.matchAll(/data-session="([A-Z]+-\d+)"/g)].map(m => m[1]), ['KL-0116']);
   assert.doesNotMatch(page, /12 月 (5|13) 日|KL-1205|JB-1213|11 月 29 日|两个日期|Cheras|Seri Kembangan/);
-  assert.match(page, /12 月 27 日（星期天）/);
+  assert.match(page, /type="button" id="closedJb"[^>]*>JB · 12 月 27 日 · 已截止报名/);
+  assert.match(page, /12 月 27 日新山场已截止报名/);
   assert.match(page, /2027 年 1 月 16 日（星期六）<\/h3><span class="original">9AM–6PM · 吉隆坡（具体地点待公布）/);
   assert.ok(page.includes('.package.session .tag{font:900 22px/1'), 'JB and KL labels use the larger city style');
 });
@@ -367,36 +368,34 @@ test('card payment: no card button once the order is confirmed', async () => {
   assert.ok(!(await (await call(env, 'GET', `/payment?t=${t}`, undefined)).text()).includes('cardbtn'));
 });
 
-test('region is no longer asked: a registration without it is saved as JOHOR', async () => {
+test('legacy payload without a date or region cannot register for closed JB', async () => {
   const env = makeEnv(); const { region, ...noRegion } = base();
   const res = await call(env, 'POST', '/api/classregister', noRegion);
-  assert.equal(res.status, 201); assert.equal(row(env).region, 'JOHOR');
+  assert.equal(res.status, 400); assert.match(await res.text(), /12 月 27 日新山场已截止报名/); assert.equal(row(env), undefined);
   const page = await (await call(env, 'GET', '/classregister', undefined)).text();
   assert.ok(!page.includes('id="region"') && !page.includes('上课地区') && !page.includes('请选择上课地区') && !page.includes('电话、地区'));
 });
 
-test('JB-1227 and KL-0116 accept dated signups; archived sessions retain their labels', async () => {
+test('JB-1227 rejects signup and retains its historical label; KL-0116 accepts signup', async () => {
   const env = makeEnv();
   const res = await call(env, 'POST', '/api/classregister', base({ region: undefined, session: 'JB-1227' }));
-  assert.equal(res.status, 201);
-  assert.equal(row(env).region, 'JOHOR'); assert.equal(row(env).session_code, 'JB-1227');
-  const notice = buildClassNotification(row(env), env);
-  assert.ok(notice.includes('场次：JB · 12 月 27 日（星期天）'), notice);
-  assert.equal(adminRow(row(env)).session_label, 'JB · 12 月 27 日（星期天）· Skudai, Johor');
+  assert.equal(res.status, 400);
+  assert.match(await res.text(), /12 月 27 日新山场已截止报名/);
+  assert.equal(sessionLabel('JOHOR', 'JB-1227'), 'JB · 12 月 27 日（星期天）· Skudai, Johor');
   const kl = await call(env, 'POST', '/api/classregister', base({ region: undefined, session: 'KL-0116', phone: '0171234567' }));
   assert.equal(kl.status, 201);
   const klBody = await kl.json();
   assert.equal(klBody.amount, 499);
-  assert.equal(row(env, 2).region, 'SELANGOR');
-  assert.equal(row(env, 2).session_code, 'KL-0116');
-  assert.match(buildClassNotification(row(env, 2), env), /场次：KL · 2027 年 1 月 16 日（星期六）/);
-  assert.equal(adminRow(row(env, 2)).session_label, 'KL · 2027 年 1 月 16 日（星期六）· 吉隆坡（具体地点待公布）');
+  assert.equal(row(env).region, 'SELANGOR');
+  assert.equal(row(env).session_code, 'KL-0116');
+  assert.match(buildClassNotification(row(env), env), /场次：KL · 2027 年 1 月 16 日（星期六）/);
+  assert.equal(adminRow(row(env)).session_label, 'KL · 2027 年 1 月 16 日（星期六）· 吉隆坡（具体地点待公布）');
   for (const session of ['JB-1213', 'KL-1205']) {
     const rejected = await call(env, 'POST', '/api/classregister', base({ phone: '0161234567', session }));
     assert.equal(rejected.status, 400);
     assert.match(await rejected.text(), /请选择上课场次/);
   }
-  assert.equal(env.DB.raw.prepare('SELECT count(*) AS n FROM class_registrations').get().n, 2);
+  assert.equal(env.DB.raw.prepare('SELECT count(*) AS n FROM class_registrations').get().n, 1);
   assert.equal(sessionLabel('JOHOR','JB-1213'), 'JB · 12 月 13 日（星期天）· Skudai, Johor');
   assert.equal(sessionLabel('SELANGOR','KL-1205'), 'KL · 12 月 5 日（星期六）· Cosmic Dao Mastery（Seri Kembangan）');
   assert.equal(sessionLabel('SELANGOR','KL-1129'), 'KL · 11 月 29 日（星期天）· Kuala Lumpur（Cheras）');
@@ -406,8 +405,9 @@ test('JB-1227 and KL-0116 accept dated signups; archived sessions retain their l
 
 test('old pages that send only region get that region\'s first session; old rows without a session still get a label', async () => {
   const env = makeEnv();
-  assert.equal((await register(env, { region: 'JOHOR' })).res.status, 201);
-  assert.equal(row(env).session_code, 'JB-1227');
+  assert.equal((await register(env, { region: 'JOHOR' })).res.status, 400);
+  assert.equal((await register(env, { region: 'SELANGOR' })).res.status, 201);
+  assert.equal(row(env).session_code, 'KL-0116');
   assert.equal(sessionLabel('JOHOR', null), 'JB · 12 月 13 日（星期天）· Skudai, Johor');
   assert.equal(sessionLabel('PENANG', null), 'PENANG');
 });
