@@ -77,7 +77,7 @@ test('5. a new registration raises the number shown', async () => {
   const env = makeEnv();
   const submit = phone => worker.fetch(new Request('https://aligor.aligor.workers.dev/api/leads', {
     method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ name: 'Ali Ahmad', phone, batch: 'PREVIEW-1224', course: '免费 AI Preview · 12 月 24 日（星期四）8 PM – 9:30 PM', used_ai_agent: '完全没用过', company: 'Test Sdn Bhd', job_role: '老板／创办人', consent: true }),
+    body: JSON.stringify({ name: 'Ali Ahmad', phone, batch: 'PREVIEW-0105', course: '免费 AI Preview · 1 月 5 日（星期二）8 PM – 9:30 PM', used_ai_agent: '完全没用过', company: 'Test Sdn Bhd', job_role: '老板／创办人', consent: true }),
   }), env, makeCtx());
   assert.equal((await submit('0123456781')).status, 201);
   assert.ok((await page(env)).html.includes('已有 <b>1</b> 人报名'));
@@ -100,20 +100,21 @@ test('7. a hostile batch value cannot break out of the script tag', async () => 
   assert.ok(html.includes('\\u003c/script>'));
 });
 
-test('8. Dec 23 is the only option and the default', async () => {
+test('8. Jan 5 is the only option and the default', async () => {
   const { html } = await page(makeEnv());
-  assert.deepEqual([...html.matchAll(/<option[^>]*data-batch="([^"]+)"/g)].map(match => match[1]), ['PREVIEW-1224']);
+  assert.deepEqual([...html.matchAll(/<option[^>]*data-batch="([^"]+)"/g)].map(match => match[1]), ['PREVIEW-0105']);
   assert.doesNotMatch(html, /12 月 11 日（星期五）8 PM/);
   assert.doesNotMatch(html, /12 月 16 日（星期三）8 PM/);
-  assert.match(html, /12 月 24 日（星期四）8 PM – 9:30 PM/);
-  assert.match(html, /<option[^>]*data-batch="PREVIEW-1224"[^>]* selected>/);
-  assert.match(html, /<input type="hidden" name="batch"[^>]*value="PREVIEW-1224">/);
+  assert.doesNotMatch(html, /12 月 24 日（星期四）8 PM/);
+  assert.match(html, /1 月 5 日（星期二）8 PM – 9:30 PM/);
+  assert.match(html, /<option[^>]*data-batch="PREVIEW-0105"[^>]* selected>/);
+  assert.match(html, /<input type="hidden" name="batch"[^>]*value="PREVIEW-0105">/);
 });
 
-test('9. stale Dec 8/11/16 URLs fall back to Dec 23', async () => {
+test('9. stale Dec 8/11/16/24 URLs fall back to Jan 5', async () => {
   const env = makeEnv();
   for (const requested of ['PREVIEW-1208', 'PREVIEW-1211', 'PREVIEW-1216', 'PREVIEW-1224']) {
-    const selected = 'PREVIEW-1224';
+    const selected = 'PREVIEW-0105';
     const ctx = makeCtx();
     const res = await worker.fetch(new Request(`https://aligor.aligor.workers.dev/register?batch=${requested}`, { headers: { 'user-agent': AGENT } }), env, ctx);
     await Promise.all(ctx.promises);
@@ -124,7 +125,7 @@ test('9. stale Dec 8/11/16 URLs fall back to Dec 23', async () => {
   }
 });
 
-test('10. API rejects ended Dec 8, Dec 11 and Dec 16 without a write and accepts Dec 23', async () => {
+test('10. API rejects ended Dec 8, 11, 16 and 24 without a write and accepts Jan 5', async () => {
   const env = makeEnv();
   const submit = (batch, course) => worker.fetch(new Request('https://aligor.aligor.workers.dev/api/leads', {
     method: 'POST', headers: { 'content-type': 'application/json' },
@@ -140,8 +141,12 @@ test('10. API rejects ended Dec 8, Dec 11 and Dec 16 without a write and accepts
   assert.equal(dec16.status, 400);
   assert.match((await dec16.json()).error, /已经结束/);
   assert.equal(env.DB.raw.prepare('SELECT COUNT(*) count FROM leads').get().count, 0);
-  assert.equal((await submit('PREVIEW-1224', '12 月 24 日（星期四）')).status, 201);
-  assert.deepEqual(env.DB.raw.prepare('SELECT batch FROM leads ORDER BY id').all().map(row => row.batch), ['PREVIEW-1224']);
+  const dec24 = await submit('PREVIEW-1224', '12 月 24 日（星期四）');
+  assert.equal(dec24.status, 400);
+  assert.match((await dec24.json()).error, /已经结束/);
+  assert.equal(env.DB.raw.prepare('SELECT COUNT(*) count FROM leads').get().count, 0);
+  assert.equal((await submit('PREVIEW-0105', '1 月 5 日（星期二）')).status, 201);
+  assert.deepEqual(env.DB.raw.prepare('SELECT batch FROM leads ORDER BY id').all().map(row => row.batch), ['PREVIEW-0105']);
 });
 
 test('11. the API rejects a direct registration for the completed Nov 4 session', async () => {

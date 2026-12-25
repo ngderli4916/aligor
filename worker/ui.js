@@ -130,7 +130,7 @@ function adminShell(title, body, script = '') {
 const jsonForScript = value => JSON.stringify(value).replace(/</g, '\\u003c');
 
 export const PREVIEW_SESSIONS = [
-  { batch: 'PREVIEW-1224', course: '免费 AI Preview · 12 月 24 日（星期四）8 PM – 9:30 PM' },
+  { batch: 'PREVIEW-0105', course: '免费 AI Preview · 1 月 5 日（星期二）8 PM – 9:30 PM' },
 ];
 
 export function registerPage(defaultBatch = '', stats = null, pixelId = '') {
